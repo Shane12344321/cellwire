@@ -1,4 +1,4 @@
-name: Deploy CellWire to GitHub Pages
+name: Verify & Deploy CellWire to GitHub Pages
 
 on:
   push:
@@ -22,11 +22,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install & Build Web App
+      - name: Install Dependencies
         working-directory: web
-        run: |
-          npm ci
-          npm run build
+        run: npm ci
+      - name: Run Native Store, Signed BFS Oracle & Verification Suite
+        working-directory: web
+        run: npm run verify:native
+      - name: Run Headless Relate WASM Suite
+        working-directory: web
+        run: npm run test:wasm
+      - name: Build Production Bundle
+        working-directory: web
+        run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist

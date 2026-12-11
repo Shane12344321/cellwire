@@ -1,125 +1,102 @@
 # CellWire
 
-**Inside a Living Human Cell, as a Graph** — an interactive human intracellular signaling simulator and clinical oncology resistance auditor built on **Relate by Neo4j (`v1.6.0`)**.
+**Inside a Living Human Cell, as a Graph** — an interactive, evidence-backed explorer of human cell signaling networks powered entirely by **Relate by Neo4j (`v1.6.0`)**.
 
-> **Zero servers. Zero paid API keys. Real peer-reviewed human biology.**  
-> Every signal cascade, cancer drug bypass, paradoxical feedback rebound loop, and live `BEGIN / ROLLBACK` mutation surgery runs directly inside **Relate Cypher 25** — both locally on the committed persistent store (`data/cell.rl`, 7.1 MB) and in your browser via **`@relate/relate-wasm@1.6.0`** (hydrates 2,075 nodes & 6,859 edges in ~418 ms with verified parity).
+> **Zero servers. Zero paid API keys. Real curated human biology.**  
+> Every signed signaling cascade, drug-blockade escape route, negative-feedback loop, and multi-statement `BEGIN / ROLLBACK` mutation experiment executes live in **Relate Cypher 25** — both locally on the committed persistent store (`data/cell.rl`, 7.1 MB) and in your browser via **`@relate/relate-wasm@1.6.0`** (hydrating `2,075` nodes & `6,859` edges in ~468 ms with verified parity).
 
 ---
 
 ## Use case
 
-Modern targeted cancer drugs (like erlotinib, everolimus, or vemurafenib) block a single overactive protein inside a tumor cell — yet tumors routinely escape within months. Why?
+Why does a targeted cancer drug (such as erlotinib, everolimus, or vemurafenib) sometimes lose effectiveness even while it continues blocking its primary target?
 
-Because a human cell is not a flat drug-target table; it is a **signed, directed, multi-compartment signaling network** where:
-1. **Drug-Resistance Bypasses:** Blocking one receptor (`EGFR`) leaves parallel receptors (`MET`, `IGF1R`, `ERBB3`) free to route activating (`+1`) signals around the blockade to `Proliferation`.
-2. **Paradoxical Feedback Rebound Loops:** Blocking a hub (`mTORC1`) can accidentally *cut a negative feedback brake* (`mTORC1 → RPS6KB1 −| MTOR → AKT → mTORC1`), causing survival signaling (`AKT`) to **surge** instead of shrink.
-3. **Mutation Surgery (`KRAS G12D`, `BRAF V600E`, `PTEN loss`):** A single somatic mutation deletes regulatory brakes and forces multi-drug combination audits — while ensuring the cell's self-destruct safety circuit (`TP53 → Apoptosis`) remains intact.
+A human cell is a **signed, directed, multi-compartment signaling network** where:
+1. **Parallel Escape Routes:** Blocking one receptor (`EGFR`) leaves parallel receptors (`MET`, `ERBB3`, `IGF1R`) able to route activating (`+1`) signals around the blockade to `Proliferation`.
+2. **Negative-Feedback Rebound Loops:** Blocking a hub (`mTORC1`) can break a direct inhibitory feedback loop (`mTORC1 → RPS6KB1 −| MTOR → AKT → mTORC1`, net sign `−1`), releasing a regulatory brake instead of quieting downstream survival signaling.
+3. **Somatic Mutation Surgery (`KRAS G12D`, `BRAF V600E`, `PTEN loss`):** Deleting regulatory GAP brakes inside an explicit database transaction lets you inspect surviving proliferation tracks and apoptosis (`TP53 → Apoptosis`) integrity under 1-drug vs. 2-drug cuts, then roll back with verified topological parity.
 
-**CellWire** lets anyone — from a curious student in **Plain English mode** (*"Growth Antenna"*, *"Backup Antenna"*, *"Emergency Brake"*) to a systems biologist or AI agent in **Molecular / MCP mode** — watch these circuits live inside a Kurzgesagt-inspired cross-section of a human cell, with every edge backed by a real **SIGNOR 4.0** phosphorylation residue and clickable **PubMed PMID** receipt.
+**CellWire** lets non-biologists explore these networks in **Plain English mode** (*"Growth Antenna"*, *"Backup Antenna"*, *"Emergency Brake"*) with a **Before (Healthy Cell) ↔ After (Drug Applied)** comparison toggle, and lets researchers and AI agents switch to **Molecular mode**, inspect **SIGNOR 4.0** citations & residue annotations, run live Cypher 25 queries in the browser, or connect via Relate's read-only MCP server.
 
 ---
 
 ## How it uses Relate
 
 - **Mode:** Persistent single-file database (`data/cell.rl`, 7.1 MB) + parity-verified Browser WASM (`@relate/relate-wasm@1.6.0` in a dedicated Web Worker using `:memory:`) + read-only MCP (`relate serve --database ./data/cell.rl --mcp stdio --read-only` + [`CELL.md`](./CELL.md)).
-- **Why this mode:**
-  - **Local CLI / Node / Python / AI Agents** query `data/cell.rl` directly with sub-11 ms latency and zero daemon overhead.
-  - **Browser visitors** get an instant, zero-install interactive cell simulator running the exact same Cypher 25 queries locally in WebAssembly (`@relate/relate-wasm@1.6.0` opens `:memory:` / `opfs://` rather than `.rl` files directly, so `pipeline/build_cell.py` emits one canonical `cell_seed.json` with a SHA-256 parity manifest that hydrates both `data/cell.rl` and WASM bit-for-bit).
-- **Why Relate Cypher 25 is essential (not a wrapper or SQL table):**
-  1. **Pre-filtered Quantified Path Patterns (`SHORTEST`)** — Cypher 25 places drug-blockade and sign filters *inside* the quantified pattern (`((u)-[r:REGULATES WHERE r.summary_shortcut = false]->(v WHERE NOT v.id IN $blocked)){1,6}`), avoiding the silent post-selection filtering trap and finding genuine multi-hop bypasses.
-  2. **Elementary Signed Cycle Detection (`TRAIL`)** — `MATCH p = TRAIL (src)-[r:REGULATES*2..5]->(src)` combined with `reduce(s = 1, rel IN relationships(p) | s * rel.sign) = -1` detects paradoxical negative feedback loops in milliseconds without infinite loops.
-  3. **Multi-Statement Explicit Transactions (`BEGIN` / `ROLLBACK`)** — Live mutation surgery (`KRAS G12D`, `BRAF V600E`, `PTEN loss`) deletes GAP brakes, injects synthetic constitutive edges, applies 1-drug vs. 2-drug cuts, executes 4 audit queries against the mutated graph, and rolls back bit-for-bit (`2075:6859:0 == 2075:6859:0`).
-  4. **Native Cypher 25 `FULLTEXT` & `VECTOR` `SEARCH`** — Built-in `SEARCH e IN (FULLTEXT INDEX entity_fts ...)` for plain-English/molecular lookup and `SEARCH e IN (VECTOR INDEX entity_vec ...)` over 8-dimensional biological role vectors to discover structural signaling twins.
+- **Single Source of Truth:** All Cypher 25 queries live in one shared module ([`web/src/queries/cypher.mjs`](./web/src/queries/cypher.mjs)) imported identically by the browser Web Worker, the headless WASM suite, the 212-case signed BFS oracle, and the 36-case integration suite.
+- **Why Relate Cypher 25 is essential:**
+  1. **Parity-Encoded Quantified Path Patterns (`SHORTEST`):** Rather than running unsigned `SHORTEST` and post-filtering `WHERE net_sign = +1` (which causes false negatives whenever shorter inhibitory paths exist), CellWire encodes sign parity **directly inside the QPP** via a `UNION` of 0-inhibitory (`1..6` hops) and 2-inhibitory (`{0,2} → (−1) → {0,1} → (−1) → {0,1}`) branches, excluding blocked targets inside every hop.
+  2. **Elementary Signed Cycle Detection (`TRAIL`):** `MATCH p = TRAIL (src) ((u)-[r:REGULATES WHERE r.direct = true AND r.score >= $minScore]->(v)){2,6} (src)` with `size(coll.distinct(nodes(p)[0..-1])) = length(p)` and `reduce(s = 1, rel IN relationships(p) | s * rel.sign) = -1` isolates direct negative-feedback loops.
+  3. **Multi-Statement Explicit Transactions (`BEGIN` / `ROLLBACK`):** Live mutation surgery deletes GAP brakes, wires a synthetic mutation edge, applies drug cuts, runs a 3-query audit battery on the uncommitted graph, and rolls back with verified topological edge-set parity.
+  4. **Native Cypher 25 `FULLTEXT` & `VECTOR` `SEARCH`:** Built-in `SEARCH e IN (FULLTEXT INDEX entity_fts ...)` for plain-English/molecular lookup and `SEARCH twin IN (VECTOR INDEX entity_vec ...)` over 8-dimensional structural role vectors.
 
-### Graph Schema (`data/cell.rl`)
+### Graph Schema & Empirical Dataset Coverage (`data/cell.rl`)
 
 ```cypher
 (:Entity {
   id, name, entity_type, compartment, compartments,
   role_label, summary, is_headline, x, y, role_vec
 })
-
-(:Drug {
-  id, name, clinical_class, targets_summary
-})
+(:Drug { id, name, drug_class })
 
 (:Entity)-[:REGULATES {
   sign,                 // +1 (activates) or -1 (inhibits)
-  mechanism,            // phosphorylation, dephosphorylation, transcriptional regulation, ...
-  residues,             // e.g. Thr412, Ser473, Tyr1068
-  pmids,                // PubMed IDs from SIGNOR 4.0
-  score,                // SIGNOR curated confidence score
-  direct,               // true / false
-  timescale,            // fast_ptm | transcriptional | phenotypic
-  summary_shortcut,     // true for Phenotype/Stimulus summary edges (excluded from internal hops)
-  ambiguous_sign,       // true when conflicting literature signs exist
-  sentence              // peer-reviewed SIGNOR curation sentence
+  mechanism,            // phosphorylation, transcriptional regulation, binding, ...
+  residues,             // curated modification sites (where annotated in SIGNOR)
+  pmids,                // PubMed IDs (where annotated in SIGNOR)
+  score, direct, timescale, summary_shortcut, ambiguous_sign, sentence
 }]->(:Entity)
 
-(:Drug)-[:TARGETS { sign, mechanism, pmids, score }]->(:Entity)
-(:Entity)-[:SUBUNIT_OF]->(:Entity)   // protein -> complex (2-level expanded)
+(:Drug)-[:TARGETS { sign, effect, mechanism, pmids, score }]->(:Entity)
+(:Entity)-[:SUBUNIT_OF]->(:Entity)   // protein -> complex
 (:Entity)-[:MEMBER_OF]->(:Entity)    // protein -> family
 ```
 
-**Graph Scale (verified identical in `data/cell.rl` and Browser WASM):**
-- **2,075** nodes (`1,503` biological entities — proteins, complexes, protein families, small molecules, phenotypes, stimuli — + `572` drugs/chemicals)
+**Measured Store Composition (verified identical in `data/cell.rl` and Browser WASM):**
+- **2,075** nodes (`1,503` biological entities + `572` drugs/chemicals)
 - **6,859** relationships (`5,244 REGULATES`, `1,086 TARGETS`, `256 SUBUNIT_OF`, `273 MEMBER_OF`)
+- **SIGNOR 4.0 Evidence Coverage (measured across the 5,244 regulatory edges):**
+  - `5,222 / 5,244` (**99.6%**) carry at least one PubMed ID
+  - `1,231 / 5,244` (**23.5%**) carry curated residue annotations (e.g., `Thr412`, `Ser473`)
+  - `158 / 5,244` (**3.0%**) are explicitly flagged `ambiguous_sign = true` where literature reports conflicting signs
 
 ---
 
-## Verified Benchmarks & Correctness Proof
+## Independent Verification & Correctness Proof
 
-All numbers below are reproducible from the committed store with zero API keys via `node pipeline/build_and_verify_native.mjs` (or `python3 eval/benchmark.py`):
+All **250** checks below execute against the exact shared queries in [`web/src/queries/cypher.mjs`](./web/src/queries/cypher.mjs) with zero API keys (and run automatically in CI via [`.github/workflows/pages.yml`](./.github/workflows/pages.yml)):
 
-### 1. 32-Case Clinical Oncology Resistance Benchmark (`eval/results.json`)
-
-| Arm | Accuracy | Passed | Avg Latency | Why it succeeds / fails |
-| :--- | :---: | :---: | :---: | :--- |
-| **Relate Cypher 25 Signed Graph** | **100.0%** | **32 / 32** | **10.53 ms** | Pre-filtered QPP `SHORTEST`, `TRAIL` signed cycles, `BEGIN/ROLLBACK` surgery, complex/family expansion |
-| **Flat TF-IDF / Vector RAG** | 34.4% | 11 / 32 | — | Lexical/embedding similarity confuses co-mention with signed causal reachability |
-| **1-Hop Drug-Target Lookup** | 21.9% | 7 / 32 | — | Blind to 2–6 hop bypass routes and paradoxical negative feedback loops |
-
-**Breakdown by Clinical Category:**
-
-| Clinical Category | Relate Cypher 25 | 1-Hop Table | Flat TF-IDF RAG |
-| :--- | :---: | :---: | :---: |
-| Drug-Resistance Bypass | **10 / 10** | 0 / 10 | 1 / 10 |
-| Paradoxical Feedback Rebound | **8 / 8** | 1 / 8 | 5 / 8 |
-| Genotype & Mutation Surgery | **8 / 8** | 3 / 8 | 2 / 8 |
-| Apoptosis & Complex Resolution | **6 / 6** | 3 / 6 | 3 / 6 |
-
-### 2. Independent Verification Checks
-
-- **212 / 212 Independent BFS Parity Checks (`0` mismatches):** Cross-checked Cypher 25 QPP `SHORTEST` reachability against an independent JavaScript BFS oracle across 212 source × drug-blockade × fate combinations.
-- **Multi-Statement `BEGIN / ROLLBACK` Parity:** Verified exact pre-transaction vs. post-rollback graph checksum (`422fa93224a0 == 422fa93224a0`, `2075:6859:0 == 2075:6859:0`) after deleting GAP brakes, injecting mutant `KRAS G12D` edges, and executing 4 live audit queries.
-- **Headless Browser WASM Suite (`web/scripts/test_wasm.mjs`):** All 5 end-to-end checks pass in `@relate/relate-wasm@1.6.0` (hydration `418 ms`, QPP bypass, `TRAIL` rebound, native `FULLTEXT`/`VECTOR` `SEARCH`, and `begin()/rollback()` parity).
+| Verification Suite | Result | What It Proves |
+| :--- | :---: | :--- |
+| **Independent Signed BFS Oracle** | **212 / 212** (`0` mismatches) | Cross-checks `CYPHER.BYPASS_PATHS_QPP` against an independent JavaScript signed-automaton BFS oracle (`198` reachable, `14` unreachable) |
+| **Positive + Negative Integration Suite** | **36 / 36** (`28` pos, `8` neg; avg `22.95 ms`) | Isolated Relate Cypher timing across signed bypasses, `TRAIL` cycles, transactional surgery, complex/family resolution, and true negative controls |
+| **Adversarial Signed-Path Regressions** | **2 / 2** (Native + WASM) | Verifies zero false negatives when 3 shorter inhibitory paths exist before a longer activating path, plus double-negative (`-1 × -1 = +1`) switches |
+| **Transactional `BEGIN / ROLLBACK` Parity** | **SHA-256 Verified** | Proves topological edge-set SHA-256 mutates inside `begin()` (`c44bd7970a6bd196` → `fa5caf802b5456f7`) and restores identically after `rollback()` (`c44bd7970a6bd196`) |
+| **Headless Browser WASM Suite** | **6 / 6 Passed** | Verifies `@relate/relate-wasm@1.6.0` hydration (`468 ms`), adversarial regression, parity QPP, `TRAIL` rebound, native `FULLTEXT`/`VECTOR` `SEARCH`, and SHA-256 rollback parity |
 
 ---
 
 ## Setup and run
 
-### 1. Run the interactive Browser WASM app locally
+### 1. Install dependencies & run the Browser WASM app locally (`vite dev` or `vite preview`)
 
 ```bash
 cd web
 npm install
 npm run dev
-# Opens http://localhost:5173/ (runs @relate/relate-wasm@1.6.0 in a Web Worker — no backend required)
+# Opens http://localhost:5173/ (runs @relate/relate-wasm@1.6.0 in a Web Worker — works in dev, preview, and GitHub Pages)
 ```
 
-### 2. Rebuild `data/cell.rl`, run 212 BFS parity checks, and run the 32-case benchmark
+### 2. Rebuild `data/cell.rl` and run all 250 native + WASM verification checks
 
 ```bash
-# Optional: regenerate web/public/data/cell_seed.json from raw SIGNOR 4.0 TSVs
-python3 pipeline/build_cell.py --seed-only
-
-# Build native persistent data/cell.rl + run 212 BFS parity + ROLLBACK parity + 32-case benchmark
-node pipeline/build_and_verify_native.mjs
-
-# Run headless Relate WASM v1.6.0 verification suite
-node web/scripts/test_wasm.mjs
+cd web
+npm run verify:native   # Builds data/cell.rl + 212 signed BFS oracle + 2 adversarial + 36 pos/neg checks + SHA-256 rollback
+npm run test:wasm       # Runs headless @relate/relate-wasm@1.6.0 suite
+npm run build           # Production TypeScript + Vite build
 ```
+
+*(Optional: to re-download raw SIGNOR 4.0 + OmniPath TSVs and regenerate `web/public/data/cell_seed.json`, run `python3 pipeline/build_cell.py --seed-only`.)*
 
 ### 3. Connect an AI Agent via Relate Read-Only MCP
 
@@ -127,29 +104,29 @@ node web/scripts/test_wasm.mjs
 relate serve --database ./data/cell.rl --mcp stdio --read-only
 ```
 
-Point your agent (Claude Desktop, Cursor, Antigravity, etc.) at [`CELL.md`](./CELL.md) for the complete schema, Cypher 25 QPP/TRAIL templates, and 3-step clinical safety protocol.
+Point your agent at [`CELL.md`](./CELL.md) for the graph schema and verified Cypher 25 query templates.
 
 ---
 
 ## Where the data lives
 
 - **`data/cell.rl`** (7.1 MB, committed) — Persistent Relate `v1.6.0` database ready for CLI, Node, Python, and MCP.
-- **`web/public/data/cell_seed.json`** — Deterministic parity-verified seed hydrated into `@relate/relate-wasm@1.6.0` in the browser.
-- **`eval/results.json`** & **`web/public/data/benchmark_results.json`** — Full 32-case benchmark output comparing Relate Cypher 25 against 1-hop and flat RAG baselines.
+- **`web/public/data/cell_seed.json`** — Deterministic hydration bundle loaded by `@relate/relate-wasm@1.6.0` in the browser.
+- **`eval/results.json`** & **`web/public/data/benchmark_results.json`** — Reproducible output from `npm run verify:native`.
 
 ---
 
-## Honest Limits
+## Scope & Honest Limits
 
-- **Qualitative Signed Topology, Not Quantitative ODE Kinetics:** CellWire computes signed causal reachability and elementary feedback loops on curated SIGNOR 4.0 interactions; it does not simulate continuous protein concentrations, Michaelis–Menten enzyme kinetics, or drug pharmacokinetics.
-- **Research & Educational Tool Only:** CellWire is an educational and bioinformatics exploration tool, **not** clinical decision support or medical advice.
-- **Curated Subgraph Scope:** The committed store focuses on the high-confidence human cancer-signaling core (`2,075` entities, `6,859` edges) stripped of viral/SARS-CoV-2 entries so both `data/cell.rl` (7.1 MB) and browser WASM hydration (`~418 ms`) stay fast and verifiable.
+- **Qualitative Signed Topology, Not Quantitative Kinetics:** CellWire computes signed causal reachability (0- or 2-inhibitor paths up to 6 hops) and direct elementary feedback cycles (`2..6` hops) over curated SIGNOR 4.0 interactions. It does not simulate continuous protein concentrations, enzyme kinetics, or tissue-specific gene expression.
+- **Educational & Research Explorer Only:** CellWire is an interactive bioinformatics and graph-database explorer — **not** clinical decision support or medical advice.
+- **Curated Subgraph Scope:** The committed store contains the high-confidence human cancer-signaling core (`2,075` entities, `6,859` edges) stripped of viral/SARS-CoV-2 entries so both `data/cell.rl` (7.1 MB) and browser WASM hydration (`~468 ms`) stay fast and verifiable.
 
 ---
 
 ## Data Attribution & License
 
-- **Biological Signaling Data:** [SIGNOR 4.0](https://signor.uniroma2.it/) (Signaling Network Open Resource, Perfetto et al. / Lo Surdo et al., University of Rome Tor Vergata), licensed under **CC BY 4.0**. Subcellular compartment enrichment uses [OmniPath](https://omnipathdb.org/) `UniProt_location` annotations.
+- **Biological Signaling Data:** [SIGNOR 4.0](https://signor.uniroma2.it/) (Signaling Network Open Resource, Perfetto et al. / Lo Surdo et al., University of Rome Tor Vergata), licensed under **CC BY 4.0**. Subcellular localization enrichment uses [OmniPath](https://omnipathdb.org/) `UniProt_location` annotations.
 - **Code License:** [MIT License](./LICENSE).
 
 ---
@@ -157,4 +134,4 @@ Point your agent (Claude Desktop, Cursor, Antigravity, etc.) at [`CELL.md`](./CE
 ## AI & Prior-Work Disclosure
 
 - **Original Work:** CellWire was designed and built from scratch during the Relate by Neo4j Hackathon (no pre-existing codebase or prior project).
-- **AI Assistance:** Built with AI coding assistance (Antigravity / Gemini) for ETL pipeline scripting, Cypher 25 query engineering, React/SVG UI implementation, and automated parity/benchmark verification. All biological facts are sourced directly from peer-reviewed SIGNOR 4.0 curation records and verified programmatically against independent BFS and `BEGIN/ROLLBACK` checksum oracles.
+- **AI Assistance:** Built with AI coding assistance (Antigravity / Gemini) for ETL scripting, Cypher 25 query engineering, React/SVG UI implementation, and automated verification. All biological edges come from peer-reviewed SIGNOR 4.0 records and are verified programmatically against independent signed BFS and topological SHA-256 rollback oracles.

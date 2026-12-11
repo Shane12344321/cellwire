@@ -30,7 +30,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 WEB_DATA_DIR = ROOT / "web" / "public" / "data"
 DEFAULT_CACHE = pathlib.Path(
-    "/Users/shanesarosh/.gemini/antigravity/brain/5d83315d-1ff0-4b1a-81f3-99230aeeb867/scratch/cell_audit"
+    os.environ.get("CELLWIRE_CACHE_DIR", str(DATA_DIR / "raw"))
 )
 
 SIGNOR_URLS = {

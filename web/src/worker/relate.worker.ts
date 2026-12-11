@@ -53,10 +53,11 @@ function makeLog(
   };
 }
 
-async function initEngine(useOpfs: boolean) {
+async function initEngine(useOpfs: boolean, baseUri?: string) {
   const t0 = performance.now();
-  // Resolve /relate/relate.js relative to site root (works on localhost AND GitHub Pages subpath!)
-  const baseUrl = new URL('../relate/relate.js', self.location.href).href;
+  // Resolve relative to document.baseURI so Vite dev (/), preview (/), AND GitHub Pages (/cellwire/) all work!
+  const rootHref = baseUri || new URL('../', self.location.href).href;
+  const baseUrl = new URL('relate/relate.js', rootHref).href;
   const relateMod = await import(/* @vite-ignore */ baseUrl);
   await relateMod.default();
 
@@ -83,7 +84,7 @@ async function initEngine(useOpfs: boolean) {
   }
 
   // Fetch seed bundle
-  const seedUrl = new URL('../data/cell_seed.json', self.location.href).href;
+  const seedUrl = new URL('data/cell_seed.json', rootHref).href;
   const resp = await fetch(seedUrl);
   if (!resp.ok) throw new Error(`Failed to fetch cell_seed.json: HTTP ${resp.status}`);
   const seed: CellSeed = await resp.json();
@@ -177,11 +178,50 @@ async function initEngine(useOpfs: boolean) {
   };
 }
 
+function fnv1aHex(str: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + ((i & 0xff) << 1);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return ((h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0')).slice(0, 12);
+}
+
 function getChecksum() {
   const counts = runExec(CYPHER.GRAPH_COUNTS).rows[0] ?? { nodes: 0, rels: 0 };
   const muts = runExec(`MATCH (m:Mutation) RETURN count(m) AS c`).rows[0]?.c ?? 0;
-  const sig = `${counts.nodes}:${counts.rels}:${muts}`;
-  return { nodes: counts.nodes as number, rels: counts.rels as number, digest: sig };
+  const edges = runExec(CYPHER.GRAPH_TOPOLOGY_EDGES).rows as Array<{
+    src: string;
+    relType: string;
+    sign: number;
+    tgt: string;
+  }>;
+  const payload = edges.map((e) => `${e.src}|${e.relType}|${e.sign}|${e.tgt}`).join('\n');
+  const topoHash = fnv1aHex(`${counts.nodes}:${counts.rels}:${muts}\n${payload}`);
+  return {
+    nodes: counts.nodes as number,
+    rels: counts.rels as number,
+    digest: `${topoHash} (${counts.nodes}n/${counts.rels}e)`,
+  };
+}
+
+function cleanSimplePaths(rows: SignedPathResult[]): SignedPathResult[] {
+  const seen = new Set<string>();
+  const out: SignedPathResult[] = [];
+  for (const r of rows) {
+    // Reject non-simple walks containing repeated nodes
+    if (new Set(r.nodeIds).size !== r.nodeIds.length) continue;
+    const key = r.nodeIds.join('>');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
+  }
+  out.sort((a, b) => a.hops - b.hops);
+  return out;
 }
 
 function runBypassAnalysis(payload: {
@@ -222,8 +262,8 @@ function runBypassAnalysis(payload: {
     );
   }
 
-  // 2. Query pre-filtered QPP SHORTEST bypass paths from each source receptor/node
-  const bypassPaths: SignedPathResult[] = [];
+  // 2. Query parity-encoded QPP SHORTEST activating paths from each source receptor/node
+  const rawBypass: SignedPathResult[] = [];
   for (const src of payload.sources) {
     const params = {
       sourceName: src,
@@ -231,14 +271,15 @@ function runBypassAnalysis(payload: {
       blockedIds,
       minScore,
       fastOnly,
-      requiredSign: 1,
     };
     const res = runExec(CYPHER.BYPASS_PATHS_QPP, params);
-    logs.push(makeLog(`Bypass QPP: ${src} → ${payload.target}`, CYPHER.BYPASS_PATHS_QPP, params, res.elapsedMs, res.rows.length));
-    for (const r of res.rows) {
-      bypassPaths.push(r as SignedPathResult);
+    const cleaned = cleanSimplePaths(res.rows as SignedPathResult[]);
+    logs.push(makeLog(`Signed QPP: ${src} → ${payload.target}`, CYPHER.BYPASS_PATHS_QPP, params, res.elapsedMs, cleaned.length));
+    for (const r of cleaned) {
+      rawBypass.push(r);
     }
   }
+  const bypassPaths = cleanSimplePaths(rawBypass);
 
   // 3. Query elementary negative-feedback rebound loops
   const reboundLoops: ReboundCycleResult[] = [];
@@ -267,10 +308,10 @@ function runBypassAnalysis(payload: {
     blockedIds,
     minScore: 0.65,
     fastOnly: false,
-    requiredSign: 1,
   };
   const apopRes = runExec(CYPHER.BYPASS_PATHS_QPP, apopParams);
-  logs.push(makeLog('Apoptosis Integrity: TP53 → Apoptosis', CYPHER.BYPASS_PATHS_QPP, apopParams, apopRes.elapsedMs, apopRes.rows.length));
+  const apoptosisPaths = cleanSimplePaths(apopRes.rows as SignedPathResult[]);
+  logs.push(makeLog('Apoptosis Integrity: TP53 → Apoptosis', CYPHER.BYPASS_PATHS_QPP, apopParams, apopRes.elapsedMs, apoptosisPaths.length));
 
   return {
     blockedIds,
@@ -278,7 +319,7 @@ function runBypassAnalysis(payload: {
     bypassPaths,
     reboundLoops,
     drugGroundTruth,
-    apoptosisPaths: apopRes.rows as SignedPathResult[],
+    apoptosisPaths,
     logs,
   };
 }
@@ -340,7 +381,7 @@ function runGenotypeSurgery(payload: {
       logs.push(makeLog(`[TX] Drug Combo Cut (${payload.drugs.join(' + ')})`, cutStmt, { targets: cutTargets }, c1.elapsedMs, severedDrugEdges));
     }
 
-    // Step 3: 4-Query Clinical Audit Battery on the UNCOMMITTED mutated cell!
+    // Step 3: 3-Query Audit Battery on the UNCOMMITTED mutated cell!
     const driverStart =
       payload.mutation === 'KRAS_G12D'
         ? 'KRAS'
@@ -353,12 +394,11 @@ function runGenotypeSurgery(payload: {
       blockedIds: [],
       minScore: 0.5,
       fastOnly: false,
-      requiredSign: 1,
     });
-    proliferationPaths = p1.rows as SignedPathResult[];
-    logs.push(makeLog(`[TX Audit 1] Surviving ${driverStart} → Proliferation`, CYPHER.BYPASS_PATHS_QPP, { sourceName: driverStart, targetName: 'Proliferation' }, p1.elapsedMs, p1.rows.length));
+    proliferationPaths = cleanSimplePaths(p1.rows as SignedPathResult[]);
+    logs.push(makeLog(`[TX Audit 1] Surviving ${driverStart} → Proliferation`, CYPHER.BYPASS_PATHS_QPP, { sourceName: driverStart, targetName: 'Proliferation' }, p1.elapsedMs, proliferationPaths.length));
 
-    // Also check EGFR/MET if PTEN loss
+    // Also check MET if PTEN loss
     if (payload.mutation === 'PTEN_LOSS' && proliferationPaths.length === 0) {
       const p1b = runExec(CYPHER.BYPASS_PATHS_QPP, {
         sourceName: 'MET',
@@ -366,9 +406,8 @@ function runGenotypeSurgery(payload: {
         blockedIds: [],
         minScore: 0.5,
         fastOnly: false,
-        requiredSign: 1,
       });
-      proliferationPaths = p1b.rows as SignedPathResult[];
+      proliferationPaths = cleanSimplePaths(p1b.rows as SignedPathResult[]);
     }
 
     const rbAnchor = cutTargets.includes('mTORC1')
@@ -389,12 +428,11 @@ function runGenotypeSurgery(payload: {
       blockedIds: [],
       minScore: 0.65,
       fastOnly: false,
-      requiredSign: 1,
     });
-    apoptosisPaths = a1.rows as SignedPathResult[];
-    logs.push(makeLog('[TX Audit 3] TP53 → Apoptosis Integrity', CYPHER.BYPASS_PATHS_QPP, { sourceName: 'TP53', targetName: 'Apoptosis' }, a1.elapsedMs, a1.rows.length));
+    apoptosisPaths = cleanSimplePaths(a1.rows as SignedPathResult[]);
+    logs.push(makeLog('[TX Audit 3] TP53 → Apoptosis Integrity', CYPHER.BYPASS_PATHS_QPP, { sourceName: 'TP53', targetName: 'Apoptosis' }, a1.elapsedMs, apoptosisPaths.length));
   } finally {
-    // Step 4: Rollback & Prove Bit-for-Bit Checksum Parity
+    // Step 4: Rollback & Prove Topological Edge-Set Checksum Parity
     db!.rollback();
   }
 
@@ -432,7 +470,7 @@ self.onmessage = async (event: MessageEvent) => {
   const { id, type, payload } = event.data;
   try {
     if (type === 'init') {
-      const data = await initEngine(Boolean(payload?.useOpfs));
+      const data = await initEngine(Boolean(payload?.useOpfs), payload?.baseUri);
       self.postMessage({ id, ok: true, data });
       return;
     }

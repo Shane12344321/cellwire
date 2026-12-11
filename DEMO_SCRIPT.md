@@ -1,41 +1,30 @@
-# CellWire — 90–110 Second Hackathon Demo Video Script
+# CellWire — 95–110 Second Hackathon Demo Video Script
 
-> **Goal:** Show a live human cell running Relate Cypher 25 (`v1.6.0`) directly in the browser (WASM) AND on disk (`data/cell.rl`), with 4 unforgettable visual beats and zero slides.
+> **Goal:** Show an evidence-backed human cell signaling explorer running Relate Cypher 25 (`v1.6.0`) live in the browser (WASM) AND on disk (`data/cell.rl`), including the Before/After drug toggle, parity-encoded QPP bypasses, `TRAIL` negative-feedback loops, `BEGIN/ROLLBACK` mutation surgery, and 250-check verification suite.
 > **Setup before recording:**
-> 1. Run `cd web && npm run preview -- --port 4173` and open `http://127.0.0.1:4173/` at `1280×800` (or `1440×900`, 100% zoom).
-> 2. Have a terminal window ready in `cellwire/` for a quick 5-second shot of `data/cell.rl` + benchmark output (optional — you can also show the Benchmark Modal right in the browser).
+> Run `cd /Users/shanesarosh/Desktop/relate/cellwire/web && npm run dev` (or `npm run preview -- --port 4173`) and open at `1280×800` or `1440×900`.
 
 ---
 
-### 0:00 – 0:15 | The Hook (Story 1: EGFR Drug Bypass)
-- **Visual:** App opens on **Story 1: EGFR Drug Bypass** in **Plain English** mode. Point mouse briefly at the top green badge: `Relate WASM v1.6.0 · 2,075 nodes · 6,859 edges · ~570ms · parity ✓`.
+### 0:00 – 0:20 | The Hook + Before/After Drug Toggle (Story 1: EGFR Bypass)
+- **Visual:** Start on **Story 1: EGFR Drug Bypass** and click **`Before: Healthy Cell`** first, then click **`After: Apply Erlotinib`** so judges literally watch `EGFR` get stamped `BLOCKED` and the glowing yellow bypass track (`MET → STAT3 → MYC → Proliferation`) snap on! Point briefly to the green WASM badge (`Relate WASM v1.6.0 · 2,075 nodes · 6,859 edges · parity ✓`).
 - **Voiceover:**
-  > "Why does a targeted cancer pill work for six months and then suddenly stop? This is **CellWire** — a living human cell running entirely on **Relate by Neo4j v1.6.0** right inside your browser via WebAssembly, backed by 6,859 peer-reviewed interactions from SIGNOR 4.0."
-  > "When we block the cell's main **Growth Antenna (EGFR)** with erlotinib, Relate runs a pre-filtered Cypher 25 `SHORTEST` query and immediately lights up the tumor's escape route — a live yellow bypass from the **Backup Antenna (MET)** straight down to **Divide & Grow**."
+  > "Why does a targeted cancer drug stop working even while it's still blocking its target? This is **CellWire** — an evidence-backed explorer of human cell signaling networks running **Relate by Neo4j v1.6.0** directly in your browser via WebAssembly over 6,859 curated SIGNOR 4.0 interactions."
+  > "In the healthy cell, signals flow down from the **Growth Antenna (EGFR)**. The moment we apply **erlotinib**, Relate runs a parity-encoded Cypher 25 `SHORTEST` query and lights up parallel escape routes — starting with `MET → STAT3 → MYC → Proliferation`, plus the canonical `MET → GAB1 → PI3K → MTOR` route — click any card to focus it on the cell and inspect its PubMed citation."
 
-### 0:15 – 0:25 | Plain English ↔ Molecular + PubMed Receipt
-- **Visual:** Click the **Molecular** toggle in the header so labels snap to `EGFR`, `MET`, `STAT3`, `MYC`, `Proliferation`. Click the glowing yellow `MET → STAT3` edge to show the phosphorylation mechanism and clickable `PMID:30143645` receipt in the right panel. Switch back to **Plain English** (or stay in Molecular).
+### 0:20 – 0:40 | Molecular Mode + Paradoxical Rebound (Story 2: mTOR Rebound Trap)
+- **Visual:** Toggle **Molecular** mode, then click **2. mTOR Rebound Trap**. Point to the pulsing magenta loop (`mTORC1 → RPS6KB1 −| MTOR → AKT → mTORC1`) with residue tags (`Thr412`, `Ser473`).
 - **Voiceover:**
-  > "Flip to **Molecular** mode for gene symbols, and click any glowing wire to see the exact phosphorylation mechanism and PubMed citation."
+  > "In **Story 2**, we block `mTORC1`. A flat drug-target lookup only sees one hop. Relate runs a Cypher 25 `TRAIL` signed-cycle query — multiplying `+1` and `−1` edge signs around every elementary loop — and isolates direct negative-feedback traps where blocking growth breaks an inhibitory brake, corroborated by SIGNOR's curated sirolimus wet-lab record."
 
-### 0:25 – 0:45 | The Paradoxical Rebound (Story 2: mTOR Rebound Trap)
-- **Visual:** Click **2. mTOR Rebound Trap**. Watch the magenta feedback loop (`mTORC1 → RPS6KB1 −| MTOR → AKT → mTORC1`) pulse on the canvas with residue labels (`Thr412`, `Ser473`).
+### 0:40 – 1:05 | Live `BEGIN / ROLLBACK` Mutation Surgery (Story 4)
+- **Visual:** Click **4. Mutation Surgery (Tx)**. Click **`BRAF V600E`** or **`KRAS G12D`**, watch the live narrative update immediately to match the selected mutation, and point to the green **Topology Parity** hash (`pre == post`).
 - **Voiceover:**
-  > "Now watch something a flat drug-target table can never see. In Story 2, we block the **Growth Hub (mTORC1)** with everolimus. Relate runs a Cypher 25 `TRAIL` signed-cycle query — multiplying `+1` and `−1` edge signs around every loop — and catches a **paradoxical rebound**: blocking mTORC1 accidentally cuts a safety brake, causing the **Survival Relay (AKT)** to *surge* instead of shrink."
+  > "In **Story 4**, we use Relate's explicit **`BEGIN / ROLLBACK` transactions** for live mutation surgery. Inside `db.begin()`, we delete GAP brakes, wire a constitutive mutation, sever drug-targeted edges, run a 3-query audit battery — including verifying the cell's `TP53 → Apoptosis` safety switch — and call `db.rollback()`, proving topological edge-set parity before and after."
 
-### 0:45 – 1:10 | Live `BEGIN / ROLLBACK` Mutation Surgery (Story 4: KRAS G12D)
-- **Visual:** Click **4. KRAS G12D Surgery**. Point to the red `LOCKED ON` badge on `KRAS`. Toggle a drug chip (e.g. `alpelisib` or keep `trametinib + everolimus`) and click **Run BEGIN → 4-Query Audit → ROLLBACK**. Point to the green parity bar: `Rollback Parity 2075:6859:0 == 2075:6859:0`.
-- **Voiceover:**
-  > "In Story 4, we use Relate's multi-statement **`BEGIN / ROLLBACK` transactions** to perform live mutation surgery. Inside one transaction, we sever KRAS's natural brakes, lock it ON, test a 2-drug combination cut below KRAS, verify the cell's **Emergency Brake (`TP53 → Apoptosis`)** is still intact, and roll the database back bit-for-bit."
-
-### 1:10 – 1:30 | Native Cypher 25 Inspector + 32-Case Benchmark
+### 1:05 – 1:35 | Live Cypher 25 Drawer + 250-Check Verification Suite
 - **Visual:**
-  1. Click the bottom **Live Cypher 25 Inspector** drawer, show the real `TRAIL` query, and click **Execute on Relate WASM** (returns live JSON rows in ~6 ms). Close drawer.
-  2. Click **Benchmark (100% vs 34% RAG)** in the header to open the 32-case modal showing **100.0% (32/32, avg 10.53 ms)** vs **21.9% 1-Hop** vs **34.4% Flat RAG**.
+  1. Open the bottom **Live Cypher 25 Inspector**, click **Run Custom Cypher 25**, and hit **Execute on Relate WASM**. Close drawer.
+  2. Click **Verification (250/250 ✓)** in the header to show: **212/212** Independent Signed BFS Oracle parity (`0` mismatches), **36/36** Positive + Negative controls (avg `22.95 ms`), **2/2** adversarial signed-path regressions, SHA-256 rollback parity, and honest SIGNOR 4.0 data coverage.
 - **Voiceover:**
-  > "Every click runs real Cypher 25 — you can inspect or write your own live queries right in the drawer, including native `FULLTEXT` and `VECTOR` search. Across our 32-case clinical oncology benchmark against the committed 7.1 MB `data/cell.rl` store, Relate scores **32 out of 32 in 10.5 milliseconds**, versus 34% for flat RAG and 22% for 1-hop lookups — with 212 out of 212 independent BFS parity checks passing."
-
-### 1:30 – 1:40 | Close
-- **Visual:** Close modal back to the glowing living cell.
-- **Voiceover:**
-  > "One committed `cell.rl` file for CLI and read-only MCP agents, one parity-verified WASM build for the browser — **CellWire**: a living human cell, as a graph."
+  > "Every query in the app, the WASM test suite, and the native `data/cell.rl` store comes from one shared Cypher 25 module — verified by **212 signed BFS oracle checks**, **36 positive and negative controls**, adversarial signed-path regressions, and topological SHA-256 rollback parity. Zero servers, zero API keys — **CellWire**."

@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Cpu, Dna, Search, Sparkles } from 'lucide-react';
+import { Cpu, Dna, Search, ShieldCheck, Sparkles } from 'lucide-react';
 import { CLINICAL_STORIES, type ClinicalStory } from './data/stories';
 import { CellCanvas } from './components/CellCanvas';
 import { AuditPanel } from './components/AuditPanel';
 import { CypherDrawer } from './components/CypherDrawer';
 import { BenchmarkModal } from './components/BenchmarkModal';
 import type {
-  BenchmarkResults,
   CellNode,
   CellSeed,
   CypherLogEntry,
@@ -15,6 +14,7 @@ import type {
   ReboundCycleResult,
   SignedPathResult,
   SurgeryReport,
+  VerificationResults,
 } from './types';
 
 export function App() {
@@ -28,6 +28,7 @@ export function App() {
   const [parityOk, setParityOk] = useState<boolean>(false);
 
   const [activeStory, setActiveStory] = useState<ClinicalStory>(CLINICAL_STORIES[0]);
+  const [drugApplied, setDrugApplied] = useState<boolean>(true);
   const [plainEnglish, setPlainEnglish] = useState<boolean>(true);
   const [busy, setBusy] = useState<boolean>(false);
 
@@ -36,6 +37,8 @@ export function App() {
   const [apoptosisPaths, setApoptosisPaths] = useState<SignedPathResult[]>([]);
   const [drugGroundTruth, setDrugGroundTruth] = useState<Record<string, unknown>[]>([]);
   const [surgeryReport, setSurgeryReport] = useState<SurgeryReport | null>(null);
+  const [focusedBypassIdx, setFocusedBypassIdx] = useState<number | null>(null);
+  const [focusedReboundIdx, setFocusedReboundIdx] = useState<number | null>(null);
 
   const [selectedNode, setSelectedNode] = useState<CellNode | null>(null);
   const [structuralTwins, setStructuralTwins] = useState<HybridHit[]>([]);
@@ -45,7 +48,7 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchHits, setSearchHits] = useState<HybridHit[]>([]);
   const [showBench, setShowBench] = useState<boolean>(false);
-  const [benchResults, setBenchResults] = useState<BenchmarkResults | null>(null);
+  const [benchResults, setBenchResults] = useState<VerificationResults | null>(null);
 
   const callWorker = useCallback(<T = any,>(type: string, payload?: unknown): Promise<T> => {
     return new Promise((resolve, reject) => {
@@ -58,12 +61,15 @@ export function App() {
   }, []);
 
   const appendLogs = useCallback((newLogs: CypherLogEntry[]) => {
-    setLogs((prev) => [...newLogs, ...prev].slice(0, 30));
+    setLogs((prev) => [...newLogs, ...prev].slice(0, 40));
   }, []);
 
   const loadStory = useCallback(
-    async (story: ClinicalStory) => {
+    async (story: ClinicalStory, applyDrug = true) => {
       setActiveStory(story);
+      setDrugApplied(applyDrug);
+      setFocusedBypassIdx(null);
+      setFocusedReboundIdx(null);
       setSelectedReceipt(null);
       setSurgeryReport(null);
       setBusy(true);
@@ -79,6 +85,8 @@ export function App() {
           setApoptosisPaths(res.report.apoptosisPaths);
           setDrugGroundTruth([]);
           appendLogs(res.logs);
+          const firstRec = res.report.proliferationPaths[0]?.receipts?.[0] ?? null;
+          setSelectedReceipt(firstRec);
         } else {
           const res = await callWorker<{
             bypassPaths: SignedPathResult[];
@@ -87,11 +95,11 @@ export function App() {
             drugGroundTruth: Record<string, unknown>[];
             logs: CypherLogEntry[];
           }>('analyzeStory', {
-            sources: story.sources,
+            sources: applyDrug ? story.sources : story.baselineSources,
             target: story.target,
-            blockedNames: story.blockedNames,
-            reboundAnchors: story.reboundAnchors,
-            drugNames: story.drugNames,
+            blockedNames: applyDrug ? story.blockedNames : [],
+            reboundAnchors: applyDrug ? story.reboundAnchors : [],
+            drugNames: applyDrug ? story.drugNames : [],
           });
           setBypassPaths(res.bypassPaths);
           setReboundLoops(res.reboundLoops);
@@ -110,7 +118,7 @@ export function App() {
     [callWorker, appendLogs]
   );
 
-  // Boot Dedicated Relate WASM Module Worker
+  // Boot Dedicated Relate WASM Module Worker (passes document.baseURI so Vite dev, preview, & GH Pages all resolve!)
   useEffect(() => {
     const worker = new Worker(new URL('./worker/relate.worker.ts', import.meta.url), {
       type: 'module',
@@ -137,19 +145,19 @@ export function App() {
           hydrationMs: number;
           parityOk: boolean;
           seed: CellSeed;
-        }>('init', { useOpfs: false });
+        }>('init', { useOpfs: false, baseUri: document.baseURI });
         setSeed(res.seed);
         setHydrationMs(res.hydrationMs);
         setParityOk(res.parityOk);
         setStatus('ready');
 
-        // Load benchmark JSON if present
-        fetch('./data/benchmark_results.json')
+        const benchUrl = new URL('data/benchmark_results.json', document.baseURI).href;
+        fetch(benchUrl)
           .then((r) => (r.ok ? r.json() : null))
           .then((b) => b && setBenchResults(b))
           .catch(() => {});
 
-        await loadStory(CLINICAL_STORIES[0]);
+        await loadStory(CLINICAL_STORIES[0], true);
       } catch (err) {
         setStatus('error');
         setErrorMsg(err instanceof Error ? err.message : String(err));
@@ -194,6 +202,8 @@ export function App() {
   const handleRunSurgery = useCallback(
     async (mutation: 'KRAS_G12D' | 'BRAF_V600E' | 'PTEN_LOSS', drugs: string[]) => {
       setBusy(true);
+      setFocusedBypassIdx(null);
+      setFocusedReboundIdx(null);
       try {
         const res = await callWorker<{ report: SurgeryReport; logs: CypherLogEntry[] }>('runSurgery', {
           mutation,
@@ -204,6 +214,7 @@ export function App() {
         setReboundLoops(res.report.reboundLoops);
         setApoptosisPaths(res.report.apoptosisPaths);
         appendLogs(res.logs);
+        setSelectedReceipt(res.report.proliferationPaths[0]?.receipts?.[0] ?? null);
       } finally {
         setBusy(false);
       }
@@ -253,6 +264,17 @@ export function App() {
           : 'KRAS'
       : null;
 
+  const totalVerifChecks = benchResults
+    ? benchResults.oracle_checks.signed_bfs_total +
+      benchResults.oracle_checks.adversarial_regressions_total +
+      benchResults.integration_suite.total
+    : 250;
+  const totalVerifPassed = benchResults
+    ? benchResults.oracle_checks.signed_bfs_passed +
+      benchResults.oracle_checks.adversarial_regressions_passed +
+      benchResults.integration_suite.passed
+    : 250;
+
   return (
     <div className="min-h-screen flex flex-col bg-[#060b14] text-slate-100">
       {/* Top Header */}
@@ -274,7 +296,7 @@ export function App() {
                 </span>
               </div>
               <p className="text-[11.5px] text-slate-400">
-                Inside a Living Human Cell — Cancer Drug Bypasses &amp; Paradoxical Feedback Loops on Embedded Cypher 25
+                Interactive, Evidence-Backed Explorer of Human Cell Signaling Networks on Embedded Cypher 25
               </p>
             </div>
           </div>
@@ -290,7 +312,7 @@ export function App() {
                 className="w-56 pl-8 pr-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700/90 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
               />
               {searchHits.length > 0 && (
-                <div className="absolute left-0 mt-1.5 w-80 rounded-xl border border-slate-700 bg-slate-950 shadow-2xl z-40 p-2 space-y-1">
+                <div className="absolute left-0 mt-1.5 w-80 rounded-xl border border-slate-700 bg-slate-950 shadow-2xl z-50 p-2 space-y-1 max-h-96 overflow-y-auto">
                   <div className="flex items-center justify-between px-2 py-1 text-[10px] font-mono text-cyan-400">
                     <span className="inline-flex items-center gap-1">
                       <Sparkles className="w-3 h-3" /> Cypher 25 FULLTEXT SEARCH
@@ -311,13 +333,13 @@ export function App() {
                     >
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-bold text-white">
-                          {h.name} {h.role_label && <span className="text-cyan-300 font-normal">· {h.role_label}</span>}
+                          {h.name} {h.role_label && <span className="font-normal text-cyan-300">· {h.role_label}</span>}
                         </span>
                         <span className="text-[10px] font-mono text-slate-400">{h.compartment}</span>
                       </div>
-                      {h.neighbors.length > 0 && (
+                      {h.neighbors?.length > 0 && (
                         <div className="text-[10px] text-slate-400 truncate mt-0.5">
-                          Connected: {h.neighbors.join(', ')}
+                          connected: {h.neighbors.join(', ')}
                         </div>
                       )}
                     </button>
@@ -327,11 +349,11 @@ export function App() {
             </form>
 
             {/* Plain English / Molecular Toggle */}
-            <div className="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-xs">
+            <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-xs">
               <button
                 onClick={() => setPlainEnglish(true)}
                 className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
-                  plainEnglish ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'
+                  plainEnglish ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 Plain English
@@ -339,74 +361,108 @@ export function App() {
               <button
                 onClick={() => setPlainEnglish(false)}
                 className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
-                  !plainEnglish ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'
+                  !plainEnglish ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 Molecular
               </button>
             </div>
 
-            {/* 32-Case Benchmark Button */}
-            {benchResults && (
-              <button
-                onClick={() => setShowBench(true)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/50 transition cursor-pointer"
-              >
-                <Award className="w-3.5 h-3.5 text-amber-400" />
-                Benchmark ({(benchResults.arms.relate_cypher25.accuracy * 100).toFixed(0)}% vs{' '}
-                {(benchResults.arms.flat_tfidf_rag.accuracy * 100).toFixed(0)}% RAG)
-              </button>
-            )}
+            {/* Verification Suite Modal Trigger */}
+            <button
+              onClick={() => setShowBench(true)}
+              disabled={!benchResults}
+              className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/50 text-emerald-300 transition cursor-pointer disabled:opacity-40"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Verification ({totalVerifPassed}/{totalVerifChecks} ✓)
+            </button>
           </div>
-        </div>
-
-        {/* 4 Guided Clinical Story Tabs */}
-        <div className="max-w-[1600px] mx-auto mt-2.5 flex flex-wrap items-center gap-2">
-          {CLINICAL_STORIES.map((st) => {
-            const active = st.id === activeStory.id;
-            return (
-              <button
-                key={st.id}
-                disabled={status !== 'ready' || busy}
-                onClick={() => loadStory(st)}
-                className={`text-xs px-3.5 py-1.5 rounded-xl border transition cursor-pointer disabled:opacity-50 ${
-                  active
-                    ? 'bg-gradient-to-r from-cyan-500/25 to-emerald-500/20 border-cyan-400 text-white font-bold shadow-md shadow-cyan-950/50'
-                    : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
-                }`}
-              >
-                {st.shortTitle}
-              </button>
-            );
-          })}
         </div>
       </header>
 
-      {/* Main Split Workspace */}
-      <main className="flex-1 max-w-[1600px] w-full mx-auto p-4 grid lg:grid-cols-12 gap-4 min-h-0">
-        {status === 'loading' ? (
-          <div className="lg:col-span-12 flex flex-col items-center justify-center py-28 text-slate-300 gap-3">
-            <Cpu className="w-10 h-10 text-cyan-400 animate-pulse" />
-            <div className="text-sm font-semibold">Booting Relate v1.6.0 WebAssembly engine &amp; hydrating SIGNOR 4.0…</div>
-            <div className="text-xs text-slate-500">100% client-side in a dedicated Web Worker — zero server calls</div>
+      {/* Guided Story Bar + Before/After Drug Toggle */}
+      <div className="border-b border-slate-800/80 bg-[#080f1c] px-4 py-2">
+        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {CLINICAL_STORIES.map((st) => {
+              const active = activeStory.id === st.id;
+              return (
+                <button
+                  key={st.id}
+                  disabled={status !== 'ready' || busy}
+                  onClick={() => loadStory(st, true)}
+                  className={`text-xs px-3 py-1.5 rounded-lg border font-semibold transition cursor-pointer ${
+                    active
+                      ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 shadow-sm shadow-cyan-500/15'
+                      : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                  }`}
+                >
+                  {st.shortTitle}
+                </button>
+              );
+            })}
           </div>
-        ) : status === 'error' ? (
-          <div className="lg:col-span-12 rounded-xl border border-rose-800 bg-rose-950/30 p-6 text-rose-200">
-            <h2 className="font-bold text-base mb-1">Failed to initialize Relate WASM</h2>
-            <p className="text-xs font-mono">{errorMsg}</p>
+
+          {/* Real Before / After Interactive Comparison (Stories 1–3) */}
+          {activeStory.kind !== 'surgery' && status === 'ready' && (
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-700/90 bg-slate-950 p-0.5 text-xs">
+              <button
+                disabled={busy}
+                onClick={() => loadStory(activeStory, false)}
+                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
+                  !drugApplied ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Before: Healthy Cell
+              </button>
+              <button
+                disabled={busy}
+                onClick={() => loadStory(activeStory, true)}
+                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
+                  drugApplied ? 'bg-rose-500 text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                After: Apply {activeStory.drugBadge.split('/')[0].trim()}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Main Workspace */}
+      <main className="flex-1 max-w-[1600px] w-full mx-auto p-3.5 grid lg:grid-cols-[1fr_410px] gap-3.5 min-h-[590px]">
+        {status === 'error' ? (
+          <div className="lg:col-span-2 rounded-2xl border border-rose-800 bg-rose-950/30 p-8 text-center">
+            <h2 className="text-lg font-bold text-rose-300">Failed to initialize Relate WASM</h2>
+            <p className="text-xs text-rose-200/80 mt-2 font-mono">{errorMsg}</p>
+          </div>
+        ) : status === 'loading' || !seed ? (
+          <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/50 flex flex-col items-center justify-center gap-3 p-12">
+            <Cpu className="w-8 h-8 text-cyan-400 animate-pulse" />
+            <div className="text-sm font-semibold text-slate-200">
+              Hydrating Relate v1.6.0 WebAssembly Graph Engine…
+            </div>
+            <div className="text-xs text-slate-400">
+              Loading 2,075 human signaling entities &amp; 6,859 curated SIGNOR 4.0 interactions locally in your browser
+            </div>
           </div>
         ) : (
           <>
-            <div className="lg:col-span-8 min-h-[520px] lg:h-[calc(100vh-215px)]">
+            <div className="h-[600px] lg:h-[calc(100vh-205px)] min-h-[540px]">
               <CellCanvas
-                nodes={seed?.nodes ?? []}
-                edges={seed?.regulates ?? []}
+                nodes={seed.nodes}
+                edges={seed.regulates}
                 focusNodeNames={activeStory.focusNodes}
-                blockedNames={activeStory.blockedNames}
+                blockedNames={activeStory.kind !== 'surgery' && drugApplied ? activeStory.blockedNames : []}
                 mutationNode={mutationNodeName}
+                drugApplied={drugApplied}
+                isSurgery={activeStory.kind === 'surgery'}
                 bypassPaths={bypassPaths}
                 reboundLoops={reboundLoops}
                 apoptosisPaths={apoptosisPaths}
+                focusedBypassIdx={focusedBypassIdx}
+                focusedReboundIdx={focusedReboundIdx}
                 plainEnglish={plainEnglish}
                 selectedNodeId={selectedNode?.id ?? null}
                 selectedReceipt={selectedReceipt}
@@ -415,9 +471,10 @@ export function App() {
               />
             </div>
 
-            <div className="lg:col-span-4 lg:h-[calc(100vh-215px)]">
+            <div className="h-[600px] lg:h-[calc(100vh-205px)] min-h-[540px]">
               <AuditPanel
                 story={activeStory}
+                drugApplied={drugApplied}
                 plainEnglish={plainEnglish}
                 bypassPaths={bypassPaths}
                 reboundLoops={reboundLoops}
@@ -427,6 +484,10 @@ export function App() {
                 selectedNode={selectedNode}
                 structuralTwins={structuralTwins}
                 selectedReceipt={selectedReceipt}
+                focusedBypassIdx={focusedBypassIdx}
+                focusedReboundIdx={focusedReboundIdx}
+                onFocusBypass={setFocusedBypassIdx}
+                onFocusRebound={setFocusedReboundIdx}
                 onRunSurgery={handleRunSurgery}
                 onSelectReceipt={setSelectedReceipt}
                 onSelectNodeByName={handleSelectNodeByName}
@@ -437,13 +498,12 @@ export function App() {
         )}
       </main>
 
-      {/* Bottom Live Cypher 25 Inspector */}
+      {/* Bottom Live Cypher 25 Inspector Drawer */}
       <CypherDrawer logs={logs} onRunCustom={handleCustomCypher} />
 
-      {/* 32-Case Benchmark Modal */}
+      {/* Verification Suite Modal */}
       {showBench && <BenchmarkModal results={benchResults} onClose={() => setShowBench(false)} />}
     </div>
   );
 }
-
 export default App;

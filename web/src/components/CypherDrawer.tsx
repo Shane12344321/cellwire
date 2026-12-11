@@ -75,8 +75,8 @@ export const CypherDrawer: React.FC<CypherDrawerProps> = ({ logs, onRunCustom })
           </div>
 
           {tab === 'live' ? (
-            <div className="grid md:grid-cols-2 gap-3 max-h-60 overflow-y-auto">
-              {logs.slice(0, 6).map((entry) => (
+            <div className="grid md:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-1">
+              {logs.map((entry) => (
                 <div key={entry.id} className="rounded-lg border border-slate-800 bg-slate-950 p-2.5 text-[11px]">
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-semibold text-emerald-300">{entry.label}</span>

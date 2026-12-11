@@ -139,26 +139,56 @@ export interface HybridHit {
   neighbors: string[];
 }
 
-export interface BenchmarkResults {
+export interface VerificationResults {
   generated_at: string;
-  total_cases: number;
-  arms: {
-    relate_cypher25: { correct: number; total: number; accuracy: number; avg_ms: number };
-    one_hop_table: { correct: number; total: number; accuracy: number; avg_ms: number };
-    flat_tfidf_rag: { correct: number; total: number; accuracy: number; avg_ms: number };
+  relate_version: string;
+  store_bytes: number;
+  data_quality: {
+    nodes: number;
+    drugs: number;
+    regulates: number;
+    regulates_with_pmids: number;
+    regulates_with_residues: number;
+    regulates_ambiguous_sign: number;
+    targets: number;
+    subunits: number;
+    members: number;
+    total_relationships: number;
+  };
+  oracle_checks: {
+    signed_bfs_total: number;
+    signed_bfs_passed: number;
+    signed_bfs_reachable: number;
+    signed_bfs_unreachable: number;
+    adversarial_regressions_passed: number;
+    adversarial_regressions_total: number;
+    rollback_topology_sha256_pre: string;
+    rollback_topology_sha256_mutated: string;
+    rollback_topology_sha256_post: string;
+    rollback_parity_verified: boolean;
+  };
+  integration_suite: {
+    total: number;
+    passed: number;
+    positive_passed: number;
+    positive_total: number;
+    negative_passed: number;
+    negative_total: number;
+    avg_relate_ms: number;
   };
   by_category: Record<
     string,
-    { total: number; relate_cypher25: number; one_hop_table: number; flat_tfidf_rag: number }
+    { total: number; passed: number; positive_total: number; negative_total: number }
   >;
   cases: Array<{
     id: string;
     category: string;
+    expected_outcome: 'positive' | 'negative';
     question: string;
-    expected: string;
-    relate_pass: boolean;
-    one_hop_pass: boolean;
-    rag_pass: boolean;
-    relate_evidence: string;
+    passed: boolean;
+    elapsed_ms: number;
+    evidence: string;
   }>;
 }
+
+export type BenchmarkResults = VerificationResults;

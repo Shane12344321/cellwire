@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import type {
   CellNode,
   PathReceipt,
@@ -13,9 +14,13 @@ interface CellCanvasProps {
   focusNodeNames: string[];
   blockedNames: string[];
   mutationNode?: string | null;
+  drugApplied: boolean;
+  isSurgery: boolean;
   bypassPaths: SignedPathResult[];
   reboundLoops: ReboundCycleResult[];
   apoptosisPaths: SignedPathResult[];
+  focusedBypassIdx: number | null;
+  focusedReboundIdx: number | null;
   plainEnglish: boolean;
   selectedNodeId: string | null;
   selectedReceipt: PathReceipt | null;
@@ -29,15 +34,29 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
   focusNodeNames,
   blockedNames,
   mutationNode,
+  drugApplied,
+  isSurgery,
   bypassPaths,
   reboundLoops,
   apoptosisPaths,
+  focusedBypassIdx,
+  focusedReboundIdx,
   plainEnglish,
   selectedNodeId,
   selectedReceipt,
   onSelectNode,
   onSelectEdge,
 }) => {
+  const [zoom, setZoom] = useState<number>(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dragRef = useRef<{ active: boolean; startX: number; startY: number; origX: number; origY: number }>({
+    active: false,
+    startX: 0,
+    startY: 0,
+    origX: 0,
+    origY: 0,
+  });
+
   const nodeById = useMemo(() => {
     const m = new Map<string, CellNode>();
     for (const n of nodes) m.set(n.id, n);
@@ -50,36 +69,49 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
     return m;
   }, [nodes]);
 
-  // Visible node set = active story focus + every node in any active bypass/rebound/apoptosis path + selected node
+  // Select the exact focused bypass path (or primary top path) & focused rebound loop (or top loop)
+  const highlightedBypassPaths = useMemo(() => {
+    if (bypassPaths.length === 0) return [];
+    if (focusedBypassIdx !== null && bypassPaths[focusedBypassIdx]) return [bypassPaths[focusedBypassIdx]];
+    return bypassPaths.slice(0, 1);
+  }, [bypassPaths, focusedBypassIdx]);
+
+  const highlightedReboundLoops = useMemo(() => {
+    if (reboundLoops.length === 0) return [];
+    if (focusedReboundIdx !== null && reboundLoops[focusedReboundIdx]) return [reboundLoops[focusedReboundIdx]];
+    return reboundLoops.slice(0, 1);
+  }, [reboundLoops, focusedReboundIdx]);
+
   const visibleNodes = useMemo(() => {
     const ids = new Set<string>();
     for (const nm of focusNodeNames) {
       const n = nodeByName.get(nm);
       if (n) ids.add(n.id);
     }
-    for (const p of [...bypassPaths, ...apoptosisPaths]) {
+    for (const p of [...highlightedBypassPaths, ...apoptosisPaths.slice(0, 1)]) {
       for (const id of p.nodeIds) ids.add(id);
     }
-    for (const c of reboundLoops) {
+    for (const c of highlightedReboundLoops) {
       for (const id of c.nodeIds) ids.add(id);
     }
     if (selectedNodeId) ids.add(selectedNodeId);
     return Array.from(ids)
       .map((id) => nodeById.get(id))
       .filter((n): n is CellNode => Boolean(n));
-  }, [focusNodeNames, bypassPaths, reboundLoops, apoptosisPaths, selectedNodeId, nodeById, nodeByName]);
+  }, [focusNodeNames, highlightedBypassPaths, highlightedReboundLoops, apoptosisPaths, selectedNodeId, nodeById, nodeByName]);
 
   const visibleIdSet = useMemo(() => new Set(visibleNodes.map((n) => n.id)), [visibleNodes]);
 
-  // Highlighted edge lookup maps
-  const { bypassEdgeKeys, reboundEdgeKeys, apopEdgeKeys, receiptByKey } = useMemo(() => {
+  const { bypassEdgeKeys, reboundEdgeKeys, apopEdgeKeys, receiptByKey, activeNodeIds } = useMemo(() => {
     const bKeys = new Set<string>();
     const rKeys = new Set<string>();
     const aKeys = new Set<string>();
+    const actNodes = new Set<string>();
     const recMap = new Map<string, PathReceipt>();
 
-    const register = (paths: { nodeIds: string[]; receipts: PathReceipt[] }[], target: Set<string>) => {
+    const register = (paths: { nodeIds: string[]; receipts: PathReceipt[] }[], target: Set<string>, markActive: boolean) => {
       for (const p of paths) {
+        if (markActive) for (const id of p.nodeIds) actNodes.add(id);
         for (let i = 0; i < p.nodeIds.length - 1; i++) {
           const k = `${p.nodeIds[i]}->${p.nodeIds[i + 1]}`;
           target.add(k);
@@ -88,13 +120,20 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
       }
     };
 
-    register(bypassPaths.slice(0, 2), bKeys);
-    register(reboundLoops.slice(0, 2), rKeys);
-    register(apoptosisPaths.slice(0, 1), aKeys);
-    return { bypassEdgeKeys: bKeys, reboundEdgeKeys: rKeys, apopEdgeKeys: aKeys, receiptByKey: recMap };
-  }, [bypassPaths, reboundLoops, apoptosisPaths]);
+    register(highlightedBypassPaths, bKeys, true);
+    register(highlightedReboundLoops, rKeys, true);
+    register(apoptosisPaths.slice(0, 1), aKeys, false);
+    return {
+      bypassEdgeKeys: bKeys,
+      reboundEdgeKeys: rKeys,
+      apopEdgeKeys: aKeys,
+      receiptByKey: recMap,
+      activeNodeIds: actNodes,
+    };
+  }, [highlightedBypassPaths, highlightedReboundLoops, apoptosisPaths]);
 
-  // Background context edges between visible nodes
+  const hasActiveFocus = activeNodeIds.size > 0;
+
   const visibleEdges = useMemo(() => {
     return edges.filter(
       (e) =>
@@ -107,13 +146,58 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
 
   const blockedSet = useMemo(() => new Set(blockedNames), [blockedNames]);
 
+  // Render muted nodes first, active/blocked/selected nodes on top, and gently separate any overlapping coordinates
+  const sortedNodes = useMemo(() => {
+    const placed = visibleNodes.map((n) => ({ ...n }));
+    // Deterministic separation for unpinned nodes landing within 38px of another visible node (e.g. ESR1 vs CCND1)
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < placed.length; i++) {
+        for (let j = i + 1; j < placed.length; j++) {
+          const a = placed[i];
+          const b = placed[j];
+          if (a.compartment === 'Phenotype' || b.compartment === 'Phenotype') continue;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 42) {
+            const push = (42 - d) / 2 + 2;
+            const ux = d > 0.1 ? dx / d : 1;
+            const uy = d > 0.1 ? dy / d : -0.5;
+            if (!b.is_headline) {
+              b.x += ux * push * 1.4;
+              b.y += uy * push * 1.4;
+            } else if (!a.is_headline) {
+              a.x -= ux * push * 1.4;
+              a.y -= uy * push * 1.4;
+            } else {
+              b.x += ux * push;
+              a.x -= ux * push;
+            }
+          }
+        }
+      }
+    }
+    return placed.sort((a, b) => {
+      const aHot =
+        activeNodeIds.has(a.id) || blockedSet.has(a.name) || mutationNode === a.name || selectedNodeId === a.id ? 1 : 0;
+      const bHot =
+        activeNodeIds.has(b.id) || blockedSet.has(b.name) || mutationNode === b.name || selectedNodeId === b.id ? 1 : 0;
+      return aHot - bHot;
+    });
+  }, [visibleNodes, activeNodeIds, blockedSet, mutationNode, selectedNodeId]);
+
+  const placedById = useMemo(() => {
+    const m = new Map<string, CellNode>();
+    for (const n of sortedNodes) m.set(n.id, n);
+    return m;
+  }, [sortedNodes]);
+
   function edgePath(a: CellNode, b: CellNode, curveOffset = 0) {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const dist = Math.hypot(dx, dy) || 1;
-    // Trim start & end slightly so arrowheads sit cleanly at node borders
-    const padA = a.compartment === 'Phenotype' ? 24 : 18;
-    const padB = b.compartment === 'Phenotype' ? 26 : 20;
+    const padA = a.compartment === 'Phenotype' ? 24 : 19;
+    const padB = b.compartment === 'Phenotype' ? 26 : 21;
     const sx = a.x + (dx / dist) * padA;
     const sy = a.y + (dy / dist) * padA;
     const ex = b.x - (dx / dist) * padB;
@@ -124,10 +208,33 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
     return { d: `M ${sx} ${sy} Q ${mx} ${my} ${ex} ${ey}`, mx, my };
   }
 
+  // Compute interactive SVG viewBox from zoom & pan
+  const vbW = 1000 / zoom;
+  const vbH = 640 / zoom;
+  const vbX = (1000 - vbW) / 2 - pan.x;
+  const vbY = (640 - vbH) / 2 - pan.y;
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if ((e.target as HTMLElement).closest('g.cursor-pointer')) return;
+    dragRef.current = { active: true, startX: e.clientX, startY: e.clientY, origX: pan.x, origY: pan.y };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!dragRef.current.active) return;
+    const scale = vbW / (e.currentTarget.clientWidth || 1000);
+    setPan({
+      x: dragRef.current.origX + (e.clientX - dragRef.current.startX) * scale,
+      y: dragRef.current.origY + (e.clientY - dragRef.current.startY) * scale,
+    });
+  };
+  const onPointerUp = () => {
+    dragRef.current.active = false;
+  };
+
   return (
     <div className="relative w-full h-full rounded-2xl border border-slate-800/90 bg-[#07101e] overflow-hidden shadow-2xl">
-      {/* Subtle Legend Overlay */}
-      <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 text-[11px] bg-slate-950/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-800/90">
+      {/* Legend Overlay */}
+      <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 text-[11px] bg-slate-950/85 backdrop-blur-md px-3 py-1.5 rounded-full border border-slate-800/90">
         <span className="inline-flex items-center gap-1.5 text-emerald-300">
           <span className="w-2.5 h-0.5 bg-emerald-400 inline-block" /> Activates (+)
         </span>
@@ -135,18 +242,66 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
           <span className="w-2.5 h-0.5 bg-rose-400 inline-block" /> Inhibits (−)
         </span>
         <span className="inline-flex items-center gap-1.5 text-amber-300 font-semibold">
-          <span className="w-2.5 h-1 bg-amber-400 rounded inline-block" /> Bypass Track
+          <span className="w-2.5 h-1 bg-amber-400 rounded inline-block" /> {!drugApplied && !isSurgery ? 'Baseline Track' : 'Focused Bypass'}
         </span>
         <span className="inline-flex items-center gap-1.5 text-fuchsia-300 font-semibold">
           <span className="w-2.5 h-1 bg-fuchsia-400 rounded inline-block" /> Feedback Rebound
         </span>
       </div>
 
+      {/* Top-Right Status Badge + Zoom/Pan Controls */}
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+        <span
+          className={`text-[10.5px] font-mono px-2.5 py-1 rounded-full border ${
+            isSurgery
+              ? 'bg-orange-950/85 border-orange-700/70 text-orange-200'
+              : drugApplied
+                ? 'bg-rose-950/85 border-rose-700/70 text-rose-200'
+                : 'bg-emerald-950/85 border-emerald-700/70 text-emerald-200'
+          }`}
+        >
+          {isSurgery ? 'TX SURGERY' : drugApplied ? 'DRUG APPLIED' : 'HEALTHY BASELINE'}
+        </span>
+        <div className="flex items-center rounded-lg border border-slate-800 bg-slate-950/90 p-0.5 text-slate-300">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(2.2, Math.round((z + 0.25) * 100) / 100))}
+            title="Zoom in"
+            className="p-1 hover:bg-slate-800 rounded cursor-pointer"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.max(0.85, Math.round((z - 0.25) * 100) / 100))}
+            title="Zoom out"
+            className="p-1 hover:bg-slate-800 rounded cursor-pointer"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setZoom(1);
+              setPan({ x: 0, y: 0 });
+            }}
+            title="Reset zoom & pan"
+            className="p-1 hover:bg-slate-800 rounded cursor-pointer"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
       <svg
-        viewBox="0 0 1000 640"
-        className="w-full h-full select-none"
+        viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        className="w-full h-full select-none cursor-grab active:cursor-grabbing"
         role="img"
-        aria-label="Interactive cross-section of a living human cell showing signaling cascades, bypass tracks, and feedback loops"
+        aria-label="Interactive cross-section of a human cell signaling network showing baseline routes, bypass tracks, and feedback loops"
       >
         <defs>
           <radialGradient id="cellGlow" cx="50%" cy="46%" r="54%">
@@ -177,7 +332,6 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
             </feMerge>
           </filter>
 
-          {/* Arrow & T-bar Markers */}
           <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
           </marker>
@@ -198,15 +352,13 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
           </marker>
         </defs>
 
-        {/* Background */}
         <rect x="0" y="0" width="1000" height="640" fill="url(#cellGlow)" />
 
-        {/* Extracellular Space Label */}
-        <text x="980" y="24" textAnchor="end" fontSize="10" fontWeight="700" letterSpacing="1.8" fill="#38bdf8" opacity="0.55">
+        <text x="980" y="54" textAnchor="end" fontSize="10" fontWeight="700" letterSpacing="1.8" fill="#38bdf8" opacity="0.5">
           EXTRACELLULAR SIGNALS &amp; DRUGS
         </text>
 
-        {/* Living Cell Outer Plasma Membrane (Curved Lipid Bilayer) */}
+        {/* Living Cell Outer Plasma Membrane */}
         <path
           d="M 48 565 C 25 220, 145 92, 500 92 C 855 92, 975 220, 952 565"
           fill="#0a1c31"
@@ -230,8 +382,8 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
           CYTOPLASM
         </text>
 
-        {/* Mitochondrion Organelle (Right) */}
-        <g opacity="0.9">
+        {/* Mitochondrion */}
+        <g opacity="0.88">
           <rect
             x="728"
             y="224"
@@ -255,7 +407,7 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
           </text>
         </g>
 
-        {/* Cell Nucleus (Lower Center Core) */}
+        {/* Cell Nucleus */}
         <g>
           <ellipse
             cx="500"
@@ -273,19 +425,19 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
           </text>
         </g>
 
-        {/* Cell Fate Footer Band */}
+        {/* Cell Fate Footer */}
         <line x1="120" y1="586" x2="880" y2="586" stroke="#1e293b" strokeWidth="1" />
         <text x="122" y="610" fontSize="9.5" fontWeight="700" letterSpacing="1.6" fill="#94a3b8" opacity="0.7">
           CELL FATE
         </text>
 
-        {/* Background Context Edges */}
+        {/* Dimmed Background Context Edges */}
         <g>
           {visibleEdges.map((e) => {
             const k = `${e.src}->${e.tgt}`;
             if (bypassEdgeKeys.has(k) || reboundEdgeKeys.has(k) || apopEdgeKeys.has(k)) return null;
-            const a = nodeById.get(e.src);
-            const b = nodeById.get(e.tgt);
+            const a = placedById.get(e.src);
+            const b = placedById.get(e.tgt);
             if (!a || !b) return null;
             const { d } = edgePath(a, b, e.sign < 0 ? -10 : 6);
             return (
@@ -294,8 +446,8 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
                 d={d}
                 fill="none"
                 stroke={e.sign > 0 ? '#1e4e5f' : '#5b2338'}
-                strokeOpacity={0.34}
-                strokeWidth={1.15}
+                strokeOpacity={hasActiveFocus ? 0.16 : 0.34}
+                strokeWidth={1.1}
                 markerEnd={e.sign > 0 ? 'url(#arr-muted)' : 'url(#tbar-rose)'}
                 className="cursor-pointer hover:stroke-slate-300 transition-colors"
                 onClick={() =>
@@ -316,12 +468,12 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
           })}
         </g>
 
-        {/* Highlighted Apoptosis Safety Paths */}
+        {/* Apoptosis Safety Path */}
         <g>
           {Array.from(apopEdgeKeys).map((k) => {
             const [src, tgt] = k.split('->');
-            const a = nodeById.get(src);
-            const b = nodeById.get(tgt);
+            const a = placedById.get(src);
+            const b = placedById.get(tgt);
             const rec = receiptByKey.get(k);
             if (!a || !b || !rec) return null;
             const { d } = edgePath(a, b, 4);
@@ -331,7 +483,7 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
                 d={d}
                 fill="none"
                 stroke="#34d399"
-                strokeOpacity={0.78}
+                strokeOpacity={0.72}
                 strokeWidth={2.4}
                 strokeDasharray="5 4"
                 markerEnd={rec.sign > 0 ? 'url(#arr-emerald)' : 'url(#tbar-rose)'}
@@ -342,30 +494,32 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
           })}
         </g>
 
-        {/* Highlighted Active Bypass Paths (Amber Glowing Flow) */}
+        {/* Focused Bypass / Baseline Track */}
         <g filter="url(#glowAmber)">
           {Array.from(bypassEdgeKeys).map((k) => {
             const [src, tgt] = k.split('->');
-            const a = nodeById.get(src);
-            const b = nodeById.get(tgt);
+            const a = placedById.get(src);
+            const b = placedById.get(tgt);
             const rec = receiptByKey.get(k);
             if (!a || !b || !rec) return null;
             const { d, mx, my } = edgePath(a, b, 10);
             const isSel = selectedReceipt?.from === rec.from && selectedReceipt?.to === rec.to;
+            const edgeColor = !drugApplied && !isSurgery ? '#34d399' : '#fbbf24';
             return (
               <g key={`bypass-${k}`} className="cursor-pointer" onClick={() => onSelectEdge(rec)}>
                 <path
                   d={d}
                   fill="none"
-                  stroke="#fbbf24"
-                  strokeWidth={isSel ? 4.4 : 3.2}
-                  className="edge-flow-active"
-                  markerEnd={rec.sign > 0 ? 'url(#arr-amber)' : 'url(#tbar-rose)'}
+                  stroke={edgeColor}
+                  strokeWidth={isSel ? 5 : 3.8}
+                  strokeOpacity={0.96}
+                  className="animate-flow"
+                  markerEnd={rec.sign > 0 ? (!drugApplied && !isSurgery ? 'url(#arr-emerald)' : 'url(#arr-amber)') : 'url(#tbar-rose)'}
                 />
-                {!plainEnglish && rec.residues.length > 0 && (
+                {rec.residues.length > 0 && (
                   <g transform={`translate(${mx}, ${my})`}>
-                    <rect x="-26" y="-8" width="52" height="15" rx="4" fill="#1e1b0f" stroke="#fbbf24" strokeWidth="0.8" />
-                    <text textAnchor="middle" y="3" fontSize="8.5" fill="#fde68a" fontFamily="ui-monospace, monospace">
+                    <rect x="-26" y="-8" width="52" height="15" rx="4" fill="#09111f" fillOpacity="0.92" stroke={edgeColor} strokeOpacity="0.5" strokeWidth="0.7" />
+                    <text textAnchor="middle" y="2.5" fontSize="8.5" fill="#fde68a" fontWeight="700" fontFamily="ui-monospace, monospace">
                       {rec.residues[0]}
                     </text>
                   </g>
@@ -375,12 +529,12 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
           })}
         </g>
 
-        {/* Highlighted Paradoxical Negative-Feedback Rebound Loops (Fuchsia Pulsing Flow) */}
+        {/* Focused Paradoxical Rebound Loop */}
         <g filter="url(#glowFuchsia)">
           {Array.from(reboundEdgeKeys).map((k) => {
             const [src, tgt] = k.split('->');
-            const a = nodeById.get(src);
-            const b = nodeById.get(tgt);
+            const a = placedById.get(src);
+            const b = placedById.get(tgt);
             const rec = receiptByKey.get(k);
             if (!a || !b || !rec) return null;
             const { d, mx, my } = edgePath(a, b, -14);
@@ -390,15 +544,16 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
                 <path
                   d={d}
                   fill="none"
-                  stroke={rec.sign < 0 ? '#f472b6' : '#e879f9'}
-                  strokeWidth={isSel ? 4.6 : 3.4}
-                  className="edge-flow-rebound"
-                  markerEnd={rec.sign > 0 ? 'url(#arr-fuchsia)' : 'url(#tbar-fuchsia)'}
+                  stroke={rec.sign < 0 ? '#f43f5e' : '#e879f9'}
+                  strokeWidth={isSel ? 5.2 : 4}
+                  strokeOpacity={0.96}
+                  className="animate-flow"
+                  markerEnd={rec.sign < 0 ? 'url(#tbar-fuchsia)' : 'url(#arr-fuchsia)'}
                 />
                 {rec.residues.length > 0 && (
                   <g transform={`translate(${mx}, ${my})`}>
-                    <rect x="-26" y="-8" width="52" height="15" rx="4" fill="#2a0f2e" stroke="#f472b6" strokeWidth="0.9" />
-                    <text textAnchor="middle" y="3" fontSize="8.5" fill="#fbcfe8" fontFamily="ui-monospace, monospace">
+                    <rect x="-26" y="-8" width="52" height="15" rx="4" fill="#180624" fillOpacity="0.94" stroke="#f0abfc" strokeOpacity="0.55" strokeWidth="0.7" />
+                    <text textAnchor="middle" y="2.5" fontSize="8.5" fill="#f5d0fe" fontWeight="700" fontFamily="ui-monospace, monospace">
                       {rec.residues[0]}
                     </text>
                   </g>
@@ -408,28 +563,33 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
           })}
         </g>
 
-        {/* Nodes */}
+        {/* Biological Entity Nodes (Active rendered on top; unrelated aggressively dimmed for clarity) */}
         <g>
-          {visibleNodes.map((n) => {
+          {sortedNodes.map((n) => {
             const isBlocked = blockedSet.has(n.name);
             const isMutated = mutationNode === n.name;
             const isSelected = selectedNodeId === n.id;
-            const isInBypass = bypassPaths.some((p) => p.nodeIds.includes(n.id));
-            const isInRebound = reboundLoops.some((c) => c.nodeIds.includes(n.id));
+            const isInBypass = highlightedBypassPaths.some((p) => p.nodeIds.includes(n.id));
+            const isInRebound = highlightedReboundLoops.some((c) => c.nodeIds.includes(n.id));
+            const isInApop = apoptosisPaths.slice(0, 1).some((p) => p.nodeIds.includes(n.id));
             const isPhenotype = n.compartment === 'Phenotype';
+            const isHot = isBlocked || isMutated || isSelected || isInBypass || isInRebound || isInApop || isPhenotype;
+            const nodeOpacity = hasActiveFocus && !isHot ? 0.3 : 1;
 
             const fillColor = isBlocked
-              ? '#3f121d'
+              ? '#4c0519'
               : isMutated
-                ? '#451a03'
+                ? '#7c2d12'
                 : isPhenotype
                   ? n.name === 'Apoptosis'
                     ? '#064e3b'
-                    : '#3b1c0a'
+                    : '#451a03'
                   : isInRebound
                     ? '#3b0764'
                     : isInBypass
-                      ? '#2e2107'
+                      ? !drugApplied && !isSurgery
+                        ? '#064e3b'
+                        : '#2e2107'
                       : n.compartment === 'Membrane'
                         ? '#083344'
                         : n.compartment === 'Mitochondrion'
@@ -447,7 +607,9 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
                   : isInRebound
                     ? '#e879f9'
                     : isInBypass
-                      ? '#fbbf24'
+                      ? !drugApplied && !isSurgery
+                        ? '#34d399'
+                        : '#fbbf24'
                       : isPhenotype
                         ? n.name === 'Apoptosis'
                           ? '#34d399'
@@ -478,6 +640,10 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
                 'Insulin Docking Link': 'Insulin Link',
                 'Growth Messenger 1': 'Messenger 1',
                 'Growth Messenger 2': 'Messenger 2',
+                'Growth Messenger Pair': 'Messenger Pair',
+                'Survival Signal Splitter': 'Signal Splitter',
+                'Backup Docking Adapter': 'Docking Adapter',
+                'Division Throttle': 'Division Trigger',
                 'Cell Self-Destruct': 'Self-Destruct',
               };
               const mapped = map[label] ?? label;
@@ -485,38 +651,37 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
             };
             const topLabel = plainEnglish && n.role_label ? compactRole(n.role_label) : n.name;
             const subLabel = plainEnglish && n.role_label ? n.name : n.entity_type === 'complex' ? 'complex' : '';
-            const shortTop = topLabel;
             const showPlainPill =
               plainEnglish &&
               Boolean(n.role_label) &&
-              (isBlocked ||
-                isMutated ||
-                isSelected ||
-                ['EGFR', 'MET', 'IGF1R', 'KRAS', 'BRAF', 'AKT1', 'mTORC1', 'RPS6KB1', 'TP53', 'MYC'].includes(n.name));
+              (isBlocked || isMutated || isSelected || isInBypass || isInRebound) &&
+              !isPhenotype;
 
             if (isPhenotype) {
               return (
                 <g
                   key={n.id}
                   transform={`translate(${n.x}, ${n.y})`}
+                  opacity={nodeOpacity}
                   className="cursor-pointer"
                   onClick={() => onSelectNode(n)}
                 >
+                  <title>{n.role_label ? `${n.role_label} (${n.name})` : n.name}</title>
                   <rect
-                    x="-54"
-                    y="-16"
-                    width="108"
-                    height="32"
-                    rx="16"
+                    x="-58"
+                    y="-17"
+                    width="116"
+                    height="34"
+                    rx="17"
                     fill={fillColor}
                     stroke={strokeColor}
-                    strokeWidth={isSelected || isInBypass ? 2.4 : 1.5}
+                    strokeWidth={isSelected || isInBypass ? 2.6 : 1.6}
                   />
-                  <text textAnchor="middle" y={subLabel ? '-1' : '4'} fontSize="10.5" fontWeight="700" fill="#f8fafc">
-                    {shortTop}
+                  <text textAnchor="middle" y={subLabel ? '-1' : '4'} fontSize="11" fontWeight="700" fill="#f8fafc">
+                    {topLabel}
                   </text>
                   {subLabel && (
-                    <text textAnchor="middle" y="10" fontSize="8.5" fill="#94a3b8" fontFamily="ui-monospace, monospace">
+                    <text textAnchor="middle" y="10.5" fontSize="8.8" fill="#cbd5e1" fontFamily="ui-monospace, monospace">
                       {subLabel}
                     </text>
                   )}
@@ -524,74 +689,77 @@ export const CellCanvas: React.FC<CellCanvasProps> = ({
               );
             }
 
+            const radius = isHot ? 18 : n.is_headline ? 14.5 : 11.5;
+
             return (
               <g
                 key={n.id}
                 transform={`translate(${n.x}, ${n.y})`}
-                className="cursor-pointer"
+                opacity={nodeOpacity}
+                className="cursor-pointer transition-opacity"
                 onClick={() => onSelectNode(n)}
               >
-                {(isBlocked || isMutated || isInRebound) && (
+                <title>{n.role_label ? `${n.role_label} (${n.name}) — ${n.compartment}` : `${n.name} — ${n.compartment}`}</title>
+                {(isBlocked || isMutated || isInRebound || isInBypass) && (
                   <circle
-                    r="23"
+                    r={radius + 6}
                     fill="none"
-                    stroke={isBlocked ? '#f43f5e' : isMutated ? '#f97316' : '#e879f9'}
-                    strokeWidth="1.5"
+                    stroke={isBlocked ? '#f43f5e' : isMutated ? '#f97316' : isInRebound ? '#e879f9' : !drugApplied && !isSurgery ? '#34d399' : '#fbbf24'}
+                    strokeWidth="1.6"
                     strokeDasharray="3 3"
-                    opacity="0.7"
+                    opacity="0.72"
                   />
                 )}
                 <circle
-                  r={n.is_headline ? 16 : 12}
+                  r={radius}
                   fill={fillColor}
                   stroke={strokeColor}
-                  strokeWidth={isSelected || isInBypass || isInRebound || isBlocked ? 2.4 : 1.5}
+                  strokeWidth={isHot ? 2.6 : 1.4}
                 />
                 {isBlocked && (
-                  <line x1="-10" y1="-10" x2="10" y2="10" stroke="#fb7185" strokeWidth="2.4" />
+                  <line x1="-11" y1="-11" x2="11" y2="11" stroke="#fb7185" strokeWidth="2.6" />
                 )}
                 <text
                   textAnchor="middle"
                   y="3.5"
-                  fontSize={n.name.length > 6 ? '7.5' : '9'}
+                  fontSize={isHot ? (n.name.length > 6 ? '8.5' : '10') : n.name.length > 6 ? '7.5' : '8.8'}
                   fontWeight="800"
                   fill="#f8fafc"
                   fontFamily="ui-monospace, monospace"
                 >
                   {n.name.length > 8 ? n.name.slice(0, 7) : n.name}
                 </text>
-                <title>{n.role_label ? `${n.role_label} (${n.name}) — ${n.compartment}` : `${n.name} — ${n.compartment}`}</title>
                 {showPlainPill && (
-                  <g transform="translate(0, -24)">
+                  <g transform={`translate(0, -${radius + 10})`}>
                     <rect
-                      x={-(shortTop.length * 3.1 + 6)}
-                      y="-9"
-                      width={shortTop.length * 6.2 + 12}
-                      height="15"
+                      x={-(topLabel.length * 3.2 + 6)}
+                      y="-9.5"
+                      width={topLabel.length * 6.4 + 12}
+                      height="16"
                       rx="4"
                       fill="#020617"
-                      fillOpacity="0.92"
+                      fillOpacity="0.94"
                       stroke={strokeColor}
-                      strokeOpacity="0.6"
+                      strokeOpacity="0.7"
                       strokeWidth="0.9"
                     />
-                    <text textAnchor="middle" y="2" fontSize="8.6" fontWeight="600" fill="#e2e8f0">
-                      {shortTop}
+                    <text textAnchor="middle" y="2" fontSize="9" fontWeight="600" fill="#f1f5f9">
+                      {topLabel}
                     </text>
                   </g>
                 )}
                 {isBlocked && (
-                  <g transform="translate(0, 26)">
-                    <rect x="-26" y="-8" width="52" height="14" rx="4" fill="#881337" />
-                    <text textAnchor="middle" y="2" fontSize="8" fontWeight="800" fill="#fecdd3">
+                  <g transform={`translate(0, ${radius + 11})`}>
+                    <rect x="-27" y="-8" width="54" height="14" rx="4" fill="#881337" />
+                    <text textAnchor="middle" y="2" fontSize="8.2" fontWeight="800" fill="#fecdd3">
                       BLOCKED
                     </text>
                   </g>
                 )}
                 {isMutated && (
-                  <g transform="translate(0, 26)">
-                    <rect x="-32" y="-8" width="64" height="14" rx="4" fill="#9a3412" />
-                    <text textAnchor="middle" y="2" fontSize="8" fontWeight="800" fill="#ffedd5">
+                  <g transform={`translate(0, ${radius + 11})`}>
+                    <rect x="-33" y="-8" width="66" height="14" rx="4" fill="#9a3412" />
+                    <text textAnchor="middle" y="2" fontSize="8.2" fontWeight="800" fill="#ffedd5">
                       LOCKED ON
                     </text>
                   </g>

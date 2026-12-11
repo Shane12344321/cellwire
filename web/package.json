@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "test:wasm": "node scripts/test_wasm.mjs",
+    "verify:native": "node ../pipeline/build_and_verify_native.mjs",
     "copy-wasm": "mkdir -p public/relate && cp -R node_modules/@relate/relate-wasm/relate.js node_modules/@relate/relate-wasm/relate_bg.wasm node_modules/@relate/relate-wasm/trap.js node_modules/@relate/relate-wasm/snippets public/relate/",
     "postinstall": "npm run copy-wasm"
   },
@@ -17,6 +19,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@relate/relate": "1.6.0",
     "@tailwindcss/vite": "^4.0.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
