@@ -1,0 +1,374 @@
+{
+  "generated_at": "2026-12-11T19:03:24.695Z",
+  "total_cases": 32,
+  "bfs_parity_checks": 212,
+  "bfs_parity_mismatches": 0,
+  "arms": {
+    "relate_cypher25": {
+      "correct": 32,
+      "total": 32,
+      "accuracy": 1,
+      "avg_ms": 10.53
+    },
+    "one_hop_table": {
+      "correct": 7,
+      "total": 32,
+      "accuracy": 0.2188,
+      "avg_ms": 0.05
+    },
+    "flat_tfidf_rag": {
+      "correct": 11,
+      "total": 32,
+      "accuracy": 0.3438,
+      "avg_ms": 1.4
+    }
+  },
+  "by_category": {
+    "Drug-Resistance Bypass": {
+      "total": 10,
+      "relate_cypher25": 10,
+      "one_hop_table": 0,
+      "flat_tfidf_rag": 1
+    },
+    "Paradoxical Feedback Rebound": {
+      "total": 8,
+      "relate_cypher25": 8,
+      "one_hop_table": 1,
+      "flat_tfidf_rag": 5
+    },
+    "Genotype & Mutation Surgery": {
+      "total": 8,
+      "relate_cypher25": 8,
+      "one_hop_table": 3,
+      "flat_tfidf_rag": 2
+    },
+    "Apoptosis & Complex Resolution": {
+      "total": 6,
+      "relate_cypher25": 6,
+      "one_hop_table": 3,
+      "flat_tfidf_rag": 3
+    }
+  },
+  "cases": [
+    {
+      "id": "BP-01",
+      "category": "Drug-Resistance Bypass",
+      "question": "When EGFR is blocked (erlotinib), can MET bypass via PI3K/AKT/mTOR to drive Proliferation?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": true,
+      "relate_evidence": "MET -> STAT3 -> MYC -> Proliferation (3 hops)"
+    },
+    {
+      "id": "BP-02",
+      "category": "Drug-Resistance Bypass",
+      "question": "When EGFR is inhibited, can ERBB3 sustain Proliferation through PI3K/AKT signaling?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "ERBB3 -> PIK3CA -> MTOR -> Proliferation (3 hops)"
+    },
+    {
+      "id": "BP-03",
+      "category": "Drug-Resistance Bypass",
+      "question": "Under EGFR blockade, can IGF1R bypass to Proliferation via IRS1/PI3K/AKT?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "IGF1R -> PI3K -> MTOR -> Proliferation (3 hops)"
+    },
+    {
+      "id": "BP-04",
+      "category": "Drug-Resistance Bypass",
+      "question": "Under dual EGFR+HER2 blockade (lapatinib), can MET still drive Proliferation?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "MET -> STAT3 -> MYC -> Proliferation (3 hops)"
+    },
+    {
+      "id": "BP-05",
+      "category": "Drug-Resistance Bypass",
+      "question": "Under trastuzumab (ERBB2 block), does IGF1R maintain an activating path to Proliferation?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "IGF1R -> PI3K -> MTOR -> Proliferation (3 hops)"
+    },
+    {
+      "id": "BP-06",
+      "category": "Drug-Resistance Bypass",
+      "question": "When BRAF is inhibited (vemurafenib), can EGFR route around BRAF via RAF1 or PI3K?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "EGFR -> JAK2 -> CDKN1B -> Proliferation (3 hops)"
+    },
+    {
+      "id": "BP-07",
+      "category": "Drug-Resistance Bypass",
+      "question": "Under BRAF blockade, does KRAS retain an activating survival/growth route to Proliferation?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "KRAS -> RAF1 -> RB1 -> Proliferation (3 hops)"
+    },
+    {
+      "id": "BP-08",
+      "category": "Drug-Resistance Bypass",
+      "question": "Under MEK1/2 inhibition (trametinib), can KRAS still reach Proliferation via PI3K/mTOR?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "KRAS -> RAF1 -> RB1 -> Proliferation (3 hops)"
+    },
+    {
+      "id": "BP-09",
+      "category": "Drug-Resistance Bypass",
+      "question": "When MET is blocked (crizotinib), does EGFR retain an activating path to Proliferation?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "EGFR -> JAK2 -> CDKN1B -> Proliferation (3 hops)"
+    },
+    {
+      "id": "BP-10",
+      "category": "Drug-Resistance Bypass",
+      "question": "Even with dual EGFR+MET blockade, can activated PIK3CA still drive Proliferation?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "PIK3CA -> MTOR -> Proliferation (2 hops)"
+    },
+    {
+      "id": "FB-01",
+      "category": "Paradoxical Feedback Rebound",
+      "question": "Does inhibiting mTORC1 (everolimus) break a direct negative-feedback loop via RPS6KB1 -> IRS1 -> PI3K -> AKT?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": true,
+      "relate_evidence": "mTORC1 -> RPS6KB1 -> MTOR -> AKT -> mTORC1 (net=-1, 4 hops)"
+    },
+    {
+      "id": "FB-02",
+      "category": "Paradoxical Feedback Rebound",
+      "question": "Does MTOR participate in a direct lipid-messenger negative-feedback cycle through PIK3CA -> PIP3 -> AKT1?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": true,
+      "relate_evidence": "MTOR -> IRS1 -> PI3K -> AKT1 -> MTOR (net=-1, 4 hops)"
+    },
+    {
+      "id": "FB-03",
+      "category": "Paradoxical Feedback Rebound",
+      "question": "Does BRAF inhibition release a direct ERK negative-feedback brake on BRAF (CRC vemurafenib trap)?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "BRAF -> MAP2K1 -> MAPK1 -> BRAF (net=-1, 3 hops)"
+    },
+    {
+      "id": "FB-04",
+      "category": "Paradoxical Feedback Rebound",
+      "question": "Does RAF1 (CRAF) participate in a direct negative-feedback cycle with MEK/ERK?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "RAF1 -> MAP2K1 -> MAPK3 -> RAF1 (net=-1, 3 hops)"
+    },
+    {
+      "id": "FB-05",
+      "category": "Paradoxical Feedback Rebound",
+      "question": "Does EGFR trigger a direct negative-feedback receptor-endocytosis brake via CBL?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": true,
+      "relate_evidence": "EGFR -> CBL -> EGFR (net=-1, 2 hops)"
+    },
+    {
+      "id": "FB-06",
+      "category": "Paradoxical Feedback Rebound",
+      "question": "Does EGFR participate in a direct negative-feedback dampening loop via PTPN11 (SHP2)?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": true,
+      "relate_evidence": "EGFR -> PTPN11 -> EGFR (net=-1, 2 hops)"
+    },
+    {
+      "id": "FB-07",
+      "category": "Paradoxical Feedback Rebound",
+      "question": "Does mitochondrial anti-apoptotic BCL2L1 sit in a direct negative-feedback loop with BAD?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": true,
+      "relate_evidence": "BCL2L1 -> BAD -> BCL2L1 (net=-1, 2 hops)"
+    },
+    {
+      "id": "FB-08",
+      "category": "Paradoxical Feedback Rebound",
+      "question": "Does SIGNOR curated wet-lab ground truth confirm sirolimus paradoxically up-regulates AKT1?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": true,
+      "rag_pass": false,
+      "relate_evidence": "sirolimus up-regulates AKT1 (sc=0.8)"
+    },
+    {
+      "id": "MT-01",
+      "category": "Genotype & Mutation Surgery",
+      "question": "In a KRAS G12D tumor, does upstream EGFR inhibition (erlotinib) fail to stop Proliferation?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "[TX] Surviving: KRAS -> RAF1 -> RB1 -> Proliferation"
+    },
+    {
+      "id": "MT-02",
+      "category": "Genotype & Mutation Surgery",
+      "question": "In a KRAS G12D tumor, does anti-EGFR antibody (cetuximab) fail to stop Proliferation?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "[TX] Surviving: KRAS -> RAF1 -> RB1 -> Proliferation"
+    },
+    {
+      "id": "MT-03",
+      "category": "Genotype & Mutation Surgery",
+      "question": "In a KRAS G12D tumor, does dual upstream EGFR+MET blockade still fail to stop Proliferation?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "[TX] Surviving: KRAS -> RAF1 -> RB1 -> Proliferation"
+    },
+    {
+      "id": "MT-04",
+      "category": "Genotype & Mutation Surgery",
+      "question": "In a BRAF V600E tumor, does upstream EGFR blockade alone fail to halt downstream BRAF proliferation?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "[TX] Surviving: BRAF -> MAP2K2 -> MAPK3 -> MYC -> Proliferation"
+    },
+    {
+      "id": "MT-05",
+      "category": "Genotype & Mutation Surgery",
+      "question": "When PTEN brake is lost, does EGFR blockade alone leave PI3K/AKT/mTOR proliferation active?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": false,
+      "relate_evidence": "[TX] Surviving: PI3K -> MTOR -> Proliferation"
+    },
+    {
+      "id": "MT-06",
+      "category": "Genotype & Mutation Surgery",
+      "question": "Is NF1 a direct inhibitory GAP brake on KRAS in the healthy cell?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": true,
+      "rag_pass": false,
+      "relate_evidence": "NF1 -| KRAS (binding, sc=0.735)"
+    },
+    {
+      "id": "MT-07",
+      "category": "Genotype & Mutation Surgery",
+      "question": "Is DAB2IP a direct inhibitory GAP brake on KRAS in the healthy cell?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": true,
+      "rag_pass": true,
+      "relate_evidence": "DAB2IP -| KRAS (gtpase-activating protein, sc=0.538)"
+    },
+    {
+      "id": "MT-08",
+      "category": "Genotype & Mutation Surgery",
+      "question": "Does MDM2 directly inhibit TP53 (via ubiquitination) while TP53 induces MDM2?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": true,
+      "rag_pass": true,
+      "relate_evidence": "MDM2 -| TP53 (ubiquitination, sc=0.969)"
+    },
+    {
+      "id": "SF-01",
+      "category": "Apoptosis & Complex Resolution",
+      "question": "Under EGFR inhibition, does the TP53 -> BAX -> Apoptosis self-destruct path remain intact?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": true,
+      "rag_pass": false,
+      "relate_evidence": "TP53 -> Apoptosis (1 hops)"
+    },
+    {
+      "id": "SF-02",
+      "category": "Apoptosis & Complex Resolution",
+      "question": "Under mTORC1 inhibition, does the double-negative TP53 -| BCL2 -| Apoptosis (+1) switch remain intact?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": true,
+      "rag_pass": false,
+      "relate_evidence": "TP53 -> Apoptosis (1 hops)"
+    },
+    {
+      "id": "SF-03",
+      "category": "Apoptosis & Complex Resolution",
+      "question": "Under dual BRAF+EGFR blockade (vemurafenib+cetuximab), does TP53 -> Apoptosis stay intact?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": true,
+      "rag_pass": false,
+      "relate_evidence": "TP53 -> Apoptosis (1 hops)"
+    },
+    {
+      "id": "SF-04",
+      "category": "Apoptosis & Complex Resolution",
+      "question": "Does explicit SUBUNIT_OF modeling resolve MTOR into both mTORC1 and mTORC2 complexes?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": true,
+      "relate_evidence": "MTOR SUBUNIT_OF [mTORC1, mTORC2]"
+    },
+    {
+      "id": "SF-05",
+      "category": "Apoptosis & Complex Resolution",
+      "question": "Does explicit SUBUNIT_OF modeling resolve catalytic PIK3CA into the PI3K complex?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": true,
+      "relate_evidence": "PIK3CA SUBUNIT_OF [PI3K]"
+    },
+    {
+      "id": "SF-06",
+      "category": "Apoptosis & Complex Resolution",
+      "question": "Does explicit MEMBER_OF modeling connect AKT1 to the AKT protein family?",
+      "expected": "Supported in SIGNOR 4.0",
+      "relate_pass": true,
+      "one_hop_pass": false,
+      "rag_pass": true,
+      "relate_evidence": "AKT1 MEMBER_OF [AKT]"
+    }
+  ]
+}

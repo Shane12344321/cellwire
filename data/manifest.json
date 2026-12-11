@@ -1,0 +1,20 @@
+{
+  "project": "CellWire",
+  "relate_version": "1.6.0",
+  "source": "SIGNOR 4.0 (CC BY 4.0) + OmniPath UniProt_location",
+  "built_at": "2026-12-11T19:00:43.835440+00:00",
+  "counts": {
+    "nodes": 2075,
+    "drugs": 572,
+    "regulates": 5244,
+    "targets": 1086,
+    "subunit_of": 256,
+    "member_of": 273,
+    "total_relationships": 6859
+  },
+  "missing_headlines": [
+    "Cell cycle progression"
+  ],
+  "parity_sha256": "be36553366695dc8345e2912e79186e7adbc7606f804cf8ac4d0448d25f19fce",
+  "cell_rl_bytes": 7483392
+}
