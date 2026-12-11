@@ -22,26 +22,40 @@ relate serve --database /absolute/path/to/cellwire/data/cell.rl --mcp stdio --re
 
 ## 2. Critical Pitfalls (Read Before Querying!)
 
-1. **Always place filters INSIDE the Quantified Path Pattern (`SHORTEST`):**
-   - **Wrong:** `MATCH p = ANY SHORTEST (a)-[:REGULATES*1..5]->(b) WHERE none(n IN nodes(p) WHERE n.id IN $blocked)` *(post-filters after selecting shortest path → returns 0 rows if shortest path hits `$blocked`!)*.
-   - **Right:** `MATCH p = SHORTEST 3 (a)((u)-[r:REGULATES WHERE r.summary_shortcut = false AND r.score >= 0.5]->(v:Entity WHERE NOT v.id IN $blocked)){1,6}(b)`.
+1. **Always encode sign parity and filters INSIDE the Quantified Path Pattern (`SHORTEST`):**
+   - **Wrong:** `MATCH p = SHORTEST 3 (a)-[:REGULATES*1..6]->(b) WITH p, reduce(s=1, r IN relationships(p) | s*r.sign) AS net WHERE net = 1` *(post-filters after selecting shortest unsigned paths → returns 0 rows if 3+ shorter inhibitory paths exist!)*.
+   - **Right:** Use the parity-encoded `UNION` QPP below (`r.sign = 1` inside the QPP for 0-inhibitory paths `UNION` explicit `(-1)` hops for 2-inhibitory double-negative switches), excluding `$blocked` inside every hop AND on `src`.
 2. **Resolve complexes & families when blocking a target:** Blocking `MTOR` via rapalogs (`everolimus`/`sirolimus`) acutely inhibits `mTORC1` while sparing `mTORC2`. Walk `[:SUBUNIT_OF|MEMBER_OF]` to collect parent complexes.
-3. **Phenotype names are Title Case:** `'Proliferation'`, `'Apoptosis'`, `'Autophagy'`, `'Cell cycle progression'`.
+3. **Phenotype names are Title Case:** `'Proliferation'`, `'Apoptosis'`, `'Autophagy'`.
 4. **Elementary signed feedback loops:** Relate uses `TRAIL` (not `SIMPLE`). Deduplicate internal nodes with `size(coll.distinct(nodes(p)[0..-1])) = length(p)` and compute net loop sign via `reduce(s = 1, r IN relationships(p) | s * r.sign) = -1`.
 5. **Read-only MCP cannot run `CREATE`/`DELETE`:** Simulate single/dual target blocking via `$blocked` QPP parameters; structural genotype surgery (`begin()/rollback()`) runs in the Browser WASM app or local Python script.
 
 ## 3. Canonical Cypher 25 Recipes
 
-### A. Find Drug-Resistance Bypass Tracks (e.g., EGFR Blocked → MET Bypass)
+### A. Find Activating Drug-Resistance Bypass Tracks (Parity-Encoded QPP, Zero Post-Filtering)
 ```cypher
 MATCH (blk:Entity {name: 'EGFR'})
 WITH collect(blk.id) AS blocked
-MATCH p = SHORTEST 3 (src:Entity {name: 'MET'})
-  ((u)-[r:REGULATES WHERE r.summary_shortcut = false AND r.score >= 0.5]->(v:Entity WHERE NOT v.id IN blocked)){1,6}
+MATCH p = SHORTEST 5 (src:Entity {name: 'MET'})
+  ((u)-[r:REGULATES WHERE r.sign = 1 AND r.summary_shortcut = false AND r.score >= 0.5]->(v:Entity WHERE NOT v.id IN blocked)){1,6}
   (ph:Phenotype {name: 'Proliferation'})
-WITH p, reduce(s = 1, rel IN relationships(p) | s * rel.sign) AS net_sign
-WHERE net_sign = 1
+WHERE NOT src.id IN blocked
 RETURN [n IN nodes(p) | n.name] AS cascade,
+       1 AS net_sign,
+       [rel IN relationships(p) | {mech: rel.mechanism, res: rel.residues, pmid: rel.pmids[0]}] AS receipts
+UNION
+MATCH (blk:Entity {name: 'EGFR'})
+WITH collect(blk.id) AS blocked
+MATCH p = SHORTEST 3 (src:Entity {name: 'MET'})
+  ((u1)-[r1:REGULATES WHERE r1.sign = 1 AND r1.summary_shortcut = false AND r1.score >= 0.5]->(v1:Entity WHERE NOT v1.id IN blocked)){0,2}
+  (a)-[e1:REGULATES WHERE e1.sign = -1 AND e1.summary_shortcut = false AND e1.score >= 0.5]->(b:Entity WHERE NOT b.id IN blocked)
+  ((u2)-[r2:REGULATES WHERE r2.sign = 1 AND r2.summary_shortcut = false AND r2.score >= 0.5]->(v2:Entity WHERE NOT v2.id IN blocked)){0,1}
+  (c)-[e2:REGULATES WHERE e2.sign = -1 AND e2.summary_shortcut = false AND e2.score >= 0.5]->(d:Entity WHERE NOT d.id IN blocked)
+  ((u3)-[r3:REGULATES WHERE r3.sign = 1 AND r3.summary_shortcut = false AND r3.score >= 0.5]->(v3:Entity WHERE NOT v3.id IN blocked)){0,1}
+  (ph:Phenotype {name: 'Proliferation'})
+WHERE NOT src.id IN blocked
+RETURN [n IN nodes(p) | n.name] AS cascade,
+       1 AS net_sign,
        [rel IN relationships(p) | {mech: rel.mechanism, res: rel.residues, pmid: rel.pmids[0]}] AS receipts;
 ```
 

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T23:07:45.126Z",
+  "generated_at": "2026-12-11T23:46:04.920Z",
   "relate_version": "1.6.0",
   "store_bytes": 7483392,
   "data_quality": {
@@ -33,7 +33,7 @@
     "positive_total": 28,
     "negative_passed": 8,
     "negative_total": 8,
-    "avg_relate_ms": 19.91
+    "avg_relate_ms": 20.72
   },
   "by_category": {
     "Signed Bypass Reachability": {
@@ -68,7 +68,7 @@
       "expected_outcome": "positive",
       "question": "Under EGFR blockade (erlotinib), does MET retain a direct activating bypass to Proliferation (e.g. via STAT3)?",
       "passed": true,
-      "elapsed_ms": 19.99,
+      "elapsed_ms": 18,
       "evidence": "MET -> STAT3 -> MYC -> Proliferation (3 hops, net=+1)"
     },
     {
@@ -77,7 +77,7 @@
       "expected_outcome": "positive",
       "question": "Under EGFR blockade, does MET also retain a canonical GAB1/PI3K activating route to Proliferation?",
       "passed": true,
-      "elapsed_ms": 18.05,
+      "elapsed_ms": 17.55,
       "evidence": "MET -> GAB1 -> PI3K -> MTOR -> Proliferation (4 hops, net=+1)"
     },
     {
@@ -86,7 +86,7 @@
       "expected_outcome": "positive",
       "question": "Under EGFR inhibition, can ERBB3 sustain Proliferation via PIK3CA?",
       "passed": true,
-      "elapsed_ms": 25.98,
+      "elapsed_ms": 24.95,
       "evidence": "ERBB3 -> PIK3CA -> MTOR -> Proliferation (3 hops, net=+1)"
     },
     {
@@ -95,7 +95,7 @@
       "expected_outcome": "positive",
       "question": "Under EGFR blockade, can IGF1R bypass to Proliferation via PI3K?",
       "passed": true,
-      "elapsed_ms": 23.81,
+      "elapsed_ms": 23.25,
       "evidence": "IGF1R -> PI3K -> MTOR -> Proliferation (3 hops, net=+1)"
     },
     {
@@ -104,7 +104,7 @@
       "expected_outcome": "positive",
       "question": "Under trastuzumab (ERBB2 block), does IGF1R maintain an activating path to Proliferation via MTOR?",
       "passed": true,
-      "elapsed_ms": 29.53,
+      "elapsed_ms": 28.36,
       "evidence": "IGF1R -> PI3K -> MTOR -> Proliferation (3 hops, net=+1)"
     },
     {
@@ -113,7 +113,7 @@
       "expected_outcome": "positive",
       "question": "When BRAF is inhibited (vemurafenib), does EGFR retain an activating bypass to Proliferation?",
       "passed": true,
-      "elapsed_ms": 99.94,
+      "elapsed_ms": 96.48,
       "evidence": "EGFR -> ESR1 -> CCND1 -> Proliferation (3 hops, net=+1)"
     },
     {
@@ -122,7 +122,7 @@
       "expected_outcome": "positive",
       "question": "Under MEK1/2 inhibition (trametinib), does KRAS still reach Proliferation via parallel survival signaling?",
       "passed": true,
-      "elapsed_ms": 15.23,
+      "elapsed_ms": 14.79,
       "evidence": "KRAS -> PIK3CA -> MTOR -> Proliferation (3 hops, net=+1)"
     },
     {
@@ -131,7 +131,7 @@
       "expected_outcome": "positive",
       "question": "Even under dual EGFR+MET blockade, does activated PIK3CA still drive Proliferation?",
       "passed": true,
-      "elapsed_ms": 40.19,
+      "elapsed_ms": 39.47,
       "evidence": "PIK3CA -> MTOR -> Proliferation (2 hops, net=+1)"
     },
     {
@@ -140,7 +140,7 @@
       "expected_outcome": "negative",
       "question": "[Negative Control] When EGFR itself is blocked, are all activating paths starting at EGFR eliminated?",
       "passed": true,
-      "elapsed_ms": 0.83,
+      "elapsed_ms": 0.75,
       "evidence": "0 paths returned (verified blocked)"
     },
     {
@@ -149,7 +149,7 @@
       "expected_outcome": "negative",
       "question": "[Negative Control] When the target endpoint Proliferation is excluded, does signed QPP return 0 paths?",
       "passed": true,
-      "elapsed_ms": 18.93,
+      "elapsed_ms": 18.34,
       "evidence": "0 paths returned (verified blocked)"
     },
     {
@@ -158,7 +158,7 @@
       "expected_outcome": "positive",
       "question": "Does mTORC1 sit in a direct negative-feedback loop (net=-1) through RPS6KB1?",
       "passed": true,
-      "elapsed_ms": 6.76,
+      "elapsed_ms": 6.54,
       "evidence": "mTORC1 -> RPS6KB1 -> MTOR -> AKT -> mTORC1 (net=-1, 4 hops)"
     },
     {
@@ -167,7 +167,7 @@
       "expected_outcome": "positive",
       "question": "Does MTOR participate in a direct negative-feedback cycle (net=-1) with RPS6KB1?",
       "passed": true,
-      "elapsed_ms": 22.09,
+      "elapsed_ms": 21.66,
       "evidence": "MTOR -> RPS6KB1 -> MTOR (net=-1, 2 hops)"
     },
     {
@@ -176,7 +176,7 @@
       "expected_outcome": "positive",
       "question": "Does BRAF participate in a direct negative-feedback brake loop through MAP2K1/ERK?",
       "passed": true,
-      "elapsed_ms": 31.27,
+      "elapsed_ms": 30.62,
       "evidence": "BRAF -> MAP2K1 -> MAPK1 -> BRAF (net=-1, 3 hops)"
     },
     {
@@ -185,7 +185,7 @@
       "expected_outcome": "positive",
       "question": "Does RAF1 (CRAF) participate in a direct negative-feedback cycle with MAPK3 (ERK1)?",
       "passed": true,
-      "elapsed_ms": 32.31,
+      "elapsed_ms": 31.5,
       "evidence": "RAF1 -> MAP2K1 -> MAPK3 -> RAF1 (net=-1, 3 hops)"
     },
     {
@@ -194,7 +194,7 @@
       "expected_outcome": "positive",
       "question": "Does EGFR trigger a direct negative-feedback receptor-endocytosis brake via CBL?",
       "passed": true,
-      "elapsed_ms": 85.04,
+      "elapsed_ms": 123.92,
       "evidence": "EGFR -> CBL -> EGFR (net=-1, 2 hops)"
     },
     {
@@ -203,7 +203,7 @@
       "expected_outcome": "positive",
       "question": "Does EGFR participate in a direct negative-feedback dampening loop via PTPN11 (SHP2)?",
       "passed": true,
-      "elapsed_ms": 84.62,
+      "elapsed_ms": 91.66,
       "evidence": "EGFR -> PTPN11 -> EGFR (net=-1, 2 hops)"
     },
     {
@@ -212,7 +212,7 @@
       "expected_outcome": "positive",
       "question": "Does mitochondrial anti-apoptotic BCL2L1 sit in a direct negative-feedback loop with BAD?",
       "passed": true,
-      "elapsed_ms": 0.74,
+      "elapsed_ms": 0.71,
       "evidence": "BCL2L1 -> BAD -> BCL2L1 (net=-1, 2 hops)"
     },
     {
@@ -221,7 +221,7 @@
       "expected_outcome": "positive",
       "question": "Does SIGNOR curated wet-lab ground truth confirm sirolimus paradoxically up-regulates AKT1?",
       "passed": true,
-      "elapsed_ms": 0.8,
+      "elapsed_ms": 0.61,
       "evidence": "sirolimus up-regulates AKT1 (score=0.8)"
     },
     {
@@ -230,7 +230,7 @@
       "expected_outcome": "negative",
       "question": "[Negative Control] Does terminal phenotype node Proliferation have zero direct negative-feedback cycles?",
       "passed": true,
-      "elapsed_ms": 0.26,
+      "elapsed_ms": 0.27,
       "evidence": "0 cycles returned (verified terminal node)"
     },
     {
@@ -239,7 +239,7 @@
       "expected_outcome": "negative",
       "question": "[Negative Control] Does terminal phenotype node Apoptosis have zero direct negative-feedback cycles?",
       "passed": true,
-      "elapsed_ms": 0.22,
+      "elapsed_ms": 0.2,
       "evidence": "0 cycles returned (verified terminal node)"
     },
     {
@@ -248,7 +248,7 @@
       "expected_outcome": "positive",
       "question": "In a KRAS G12D transaction, does upstream EGFR blockade (erlotinib) leave KRAS -> Proliferation intact?",
       "passed": true,
-      "elapsed_ms": 18.92,
+      "elapsed_ms": 19.01,
       "evidence": "[TX] Surviving: KRAS -> PIK3CA -> MTOR -> Proliferation"
     },
     {
@@ -257,7 +257,7 @@
       "expected_outcome": "positive",
       "question": "In a KRAS G12D transaction, does dual upstream EGFR+MET blockade still leave KRAS -> Proliferation intact?",
       "passed": true,
-      "elapsed_ms": 19.3,
+      "elapsed_ms": 18.45,
       "evidence": "[TX] Surviving: KRAS -> PIK3CA -> MTOR -> Proliferation"
     },
     {
@@ -266,7 +266,7 @@
       "expected_outcome": "positive",
       "question": "In a BRAF V600E transaction, does upstream EGFR blockade alone leave BRAF -> Proliferation intact?",
       "passed": true,
-      "elapsed_ms": 24.54,
+      "elapsed_ms": 25.34,
       "evidence": "[TX] Surviving: BRAF -> MAP2K2 -> MAPK3 -> MYC -> Proliferation"
     },
     {
@@ -275,7 +275,7 @@
       "expected_outcome": "positive",
       "question": "When PTEN edges are deleted inside a transaction, does PI3K -> Proliferation remain active under erlotinib?",
       "passed": true,
-      "elapsed_ms": 44.83,
+      "elapsed_ms": 42.87,
       "evidence": "[TX] Surviving: PI3K -> MTOR -> Proliferation"
     },
     {
@@ -284,7 +284,7 @@
       "expected_outcome": "positive",
       "question": "In the healthy baseline cell, is NF1 a direct inhibitory GAP brake on KRAS?",
       "passed": true,
-      "elapsed_ms": 0.29,
+      "elapsed_ms": 0.24,
       "evidence": "NF1 -| KRAS (binding, sc=0.735)"
     },
     {
@@ -293,7 +293,7 @@
       "expected_outcome": "positive",
       "question": "In the healthy baseline cell, does MDM2 directly inhibit TP53 while TP53 activates MDM2?",
       "passed": true,
-      "elapsed_ms": 0.1,
+      "elapsed_ms": 0.09,
       "evidence": "MDM2 -| TP53 (ubiquitination, sc=0.969)"
     },
     {
@@ -302,7 +302,7 @@
       "expected_outcome": "negative",
       "question": "[Negative Control] Inside a KRAS G12D transaction, is the NF1 -| KRAS brake genuinely absent prior to rollback?",
       "passed": true,
-      "elapsed_ms": 0.58,
+      "elapsed_ms": 0.47,
       "evidence": "[TX] NF1 -| KRAS deleted inside tx (0 edges)"
     },
     {
@@ -311,7 +311,7 @@
       "expected_outcome": "negative",
       "question": "[Negative Control] Does healthy cell verify NF1 is NOT a direct inhibitory GAP brake on EGFR?",
       "passed": true,
-      "elapsed_ms": 0.23,
+      "elapsed_ms": 0.2,
       "evidence": "Confirmed: no NF1 -| EGFR edge"
     },
     {
@@ -320,7 +320,7 @@
       "expected_outcome": "positive",
       "question": "Under EGFR blockade, does the activating TP53 -> BAX -> Apoptosis route remain intact?",
       "passed": true,
-      "elapsed_ms": 7.31,
+      "elapsed_ms": 7.17,
       "evidence": "TP53 -> BAX -> Apoptosis (2 hops, net=+1)"
     },
     {
@@ -329,7 +329,7 @@
       "expected_outcome": "positive",
       "question": "Under mTORC1 blockade, does parity-encoded QPP find the double-negative TP53 -| BCL2 -| Apoptosis (+1) switch?",
       "passed": true,
-      "elapsed_ms": 35.93,
+      "elapsed_ms": 33.05,
       "evidence": "TP53 -> BCL2 -> Apoptosis (2 hops, net=+1)"
     },
     {
@@ -338,7 +338,7 @@
       "expected_outcome": "positive",
       "question": "Under dual BRAF+EGFR blockade, does TP53 -> BAX -> Apoptosis remain intact?",
       "passed": true,
-      "elapsed_ms": 7.48,
+      "elapsed_ms": 8.97,
       "evidence": "TP53 -> BAX -> Apoptosis (2 hops, net=+1)"
     },
     {
@@ -347,7 +347,7 @@
       "expected_outcome": "positive",
       "question": "Does explicit SUBUNIT_OF modeling resolve MTOR into the mTORC1 complex?",
       "passed": true,
-      "elapsed_ms": 0.47,
+      "elapsed_ms": 0.42,
       "evidence": "MTOR -[:SUBUNIT_OF]-> mTORC1"
     },
     {
@@ -356,7 +356,7 @@
       "expected_outcome": "positive",
       "question": "Does explicit SUBUNIT_OF modeling resolve catalytic PIK3CA into the PI3K complex?",
       "passed": true,
-      "elapsed_ms": 0.06,
+      "elapsed_ms": 0.05,
       "evidence": "PIK3CA -[:SUBUNIT_OF]-> PI3K"
     },
     {
@@ -365,7 +365,7 @@
       "expected_outcome": "positive",
       "question": "Does explicit MEMBER_OF modeling connect AKT1 to the AKT protein family?",
       "passed": true,
-      "elapsed_ms": 0.07,
+      "elapsed_ms": 0.08,
       "evidence": "AKT1 -[:MEMBER_OF]-> AKT"
     },
     {
